@@ -24,6 +24,7 @@ type Panel struct {
 	vjoy   string // estado de vJoy, para mostrar
 	ready  bool
 	err    error
+	note   string // aviso del diagnóstico en marcha
 }
 
 type found struct {
@@ -94,6 +95,7 @@ type View struct {
 	VJoy               string
 	Ready              bool
 	Err                string
+	Note               string
 }
 
 func (p *Panel) set(s State, now time.Time) {
@@ -106,6 +108,17 @@ func (p *Panel) set(s State, now time.Time) {
 		}
 	}
 	p.state = s
+}
+
+// sent da lo último que se mandó al mando, con los ejes en por ciento.
+func (p *Panel) sent() (phone bool, axes [4]int, buttons uint32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.state
+	for i, v := range [4]uint16{s.Wheel, s.Gas, s.Brake, s.Clutch} {
+		axes[i] = (int(v)*100 + 32767) / 65535
+	}
+	return p.phone != "", axes, s.Buttons & (1<<30 - 1)
 }
 
 func (p *Panel) setPhone(ip string)   { p.mu.Lock(); p.phone = ip; p.mu.Unlock() }
@@ -128,7 +141,7 @@ func (p *Panel) View(now time.Time) View {
 		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
 		Gear: gear(s.Buttons), Slot: slot(s.Buttons),
-		High: s.Buttons>>6&1 == 1, Split: s.Buttons>>7&1 == 1, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready,
+		High: s.Buttons>>6&1 == 1, Split: s.Buttons>>7&1 == 1, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready, Note: p.note,
 	}
 	for b := 8; b < 30; b++ {
 		if s.Buttons>>b&1 == 1 || now.Before(p.until[b]) {

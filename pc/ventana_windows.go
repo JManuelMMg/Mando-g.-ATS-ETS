@@ -234,15 +234,22 @@ func (w *window) act(h uintptr, do string) {
 		order(nobody)
 	case strings.HasPrefix(do, "pick:"):
 		order(strings.TrimPrefix(do, "pick:"))
+	case do == "diagnose":
+		if w.look.Note == "" {
+			w.look.Open = false
+			w.panel.setNote("Empezando…")
+			go diagnose(w.panel)
+		}
 	case do == "wifi":
-		openSettings("ms-settings:network-wifi")
+		openFile("ms-settings:network-wifi")
 	case do == "bluetooth":
-		openSettings("ms-settings:bluetooth")
+		openFile("ms-settings:bluetooth")
 	}
 	w.update(h)
 }
 
-func openSettings(page string) {
+// openFile abre un archivo o una pantalla de Configuración de Windows.
+func openFile(page string) {
 	shell32.NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(wide("open"))), uintptr(unsafe.Pointer(wide(page))), 0, 0, 1)
 }
 

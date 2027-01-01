@@ -90,9 +90,9 @@ func (s *scene) zone(x, y, w, h float64, do string) {
 // paint pone la ventana al día y devuelve las filas que cambiaron.
 func (s *scene) paint(v Look) image.Rectangle {
 	type head struct {
-		phone, vjoy, err, only string
-		ready, open            bool
-		phones                 [4]Phone
+		phone, vjoy, err, only, note string
+		ready, open                  bool
+		phones                       [4]Phone
 	}
 	type list struct {
 		phone, ips string
@@ -112,7 +112,7 @@ func (s *scene) paint(v Look) image.Rectangle {
 		middle = list{v.Phone, v.IPs, v.Phones}
 	}
 	var dirty image.Rectangle
-	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Ready, v.Open, v.Phones}, middle, bottom} {
+	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Phones}, middle, bottom} {
 		b := &s.bands[i]
 		if b.shown == want {
 			continue
@@ -155,6 +155,12 @@ func pick(on bool, a, b uint32) uint32 {
 // ---------- Encabezado ----------
 
 func (s *scene) header(v Look) {
+	if v.Note != "" {
+		s.box(0, 0, sceneW, headH-2, 0, amber)
+		s.text("DIAGNÓSTICO", 20, 36, 24, ink, s.narrow, left)
+		s.text(v.Note, 170, 36, 26, ink, s.narrow, left)
+		return
+	}
 	s.text("CABINA 18", 20, 36, 30, amber, s.narrow, left)
 	chip := func(x float64, ok bool, title, sub string) {
 		s.disc(x, 26, 6, pick(ok, green, red))
@@ -226,7 +232,7 @@ func (s *scene) list(v Look) {
 		s.text("Abre Cabina 18 en el teléfono y aparecerá aquí.", 249, t+126, 17, dim, s.narrow, center)
 	}
 	s.button("BUSCAR DE NUEVO", 44, b-68, 200, 48, false, "search")
-	s.text("Conecta al primero que aparezca.", 258, b-43, 16, dim, s.narrow, left)
+	s.button("DIAGNÓSTICO", 254, b-68, 200, 48, false, "diagnose")
 
 	const x = 486.
 	s.box(470, t+20, 471, b-20, 0, 0xFF55575B)

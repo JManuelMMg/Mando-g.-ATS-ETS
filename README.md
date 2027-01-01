@@ -88,6 +88,8 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 | 15 | Motor | | |
 
 ## Si algo falla
+- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
+- **El gas queda a fondo en ATS aunque lo sueltes:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *normal*, no *invertido* ni *centrado*.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.
