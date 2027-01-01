@@ -21,7 +21,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.7.1. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.8. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -141,6 +141,7 @@ Orden de las marchas en SECUENCIAL:
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
 - **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
+- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13 y la 18; las demás H solo llevan rango.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
 La ventana de la PC dibuja la misma placa y la misma página del tablero, con el modelo, el modo, la marcha y los niveles del teléfono.

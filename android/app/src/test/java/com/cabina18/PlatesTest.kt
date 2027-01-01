@@ -44,8 +44,8 @@ class PlatesTest {
     private fun gear(slot: Int) {
         val g = (CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(v) as Cab).grid!!
         val x = 408 + g.columns[(slot - 1) / 2] * 329; val end = if (slot % 2 == 1) 150f else 300f
-        touch(MotionEvent.ACTION_DOWN, 408 + g.x * 329, 101 + g.y * 242); touch(MotionEvent.ACTION_MOVE, 408 + g.x * 329, 222f)
-        touch(MotionEvent.ACTION_MOVE, x, 222f); touch(MotionEvent.ACTION_MOVE, x, end); touch(MotionEvent.ACTION_UP, x, end)
+        touch(MotionEvent.ACTION_DOWN, 408 + g.x * 329, 128 + g.y * 216); touch(MotionEvent.ACTION_MOVE, 408 + g.x * 329, 236f)
+        touch(MotionEvent.ACTION_MOVE, x, 236f); touch(MotionEvent.ACTION_MOVE, x, end); touch(MotionEvent.ACTION_UP, x, end)
     }
     private fun all() = Box.entries.flatMap { b -> b.models.map { Choice(b, it) } + if (b.isSequence) emptyList() else listOf(Choice(b)) }
     private fun name(c: Choice) = if (c.model == null) "${c.box.id}" else "${c.box.id}-${c.model!!.id.replace(Regex("[^A-Za-z0-9]+"), "-").lowercase()}"
@@ -55,7 +55,7 @@ class PlatesTest {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); show(c)
             if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(680f, if (ch.box == Box.AUTOMATIC && ch.model != null) 235f else 140f) } }
             else if (ch.box == Box.AUTOMATIC) if (ch.model == null) tap(465f, 326f) else tap(566f, 250f)
-            else if (c.grid != null) { tap(637f, 40f); gear(4); assertNotEquals("N", c.gear) }
+            else if (c.grid != null) { tap(700f, 50f); gear(4); assertNotEquals("N", c.gear) }
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
             c.setRetarder((c.maxRetarder + 1) / 2); shot(n); size(1280, 720); shot("angosto-$n")
@@ -66,7 +66,7 @@ class PlatesTest {
             shot("${b.id}-ret-$seq"); size(1280, 720); shot("angosto-${b.id}-ret-$seq")
         }
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c); shot("neutral"); gear(1); shot("reversa")
-        show(c); tap(637f, 40f); shot("espera"); tap(637f, 40f); gear(8); assertEquals("L21", c.gear); shot("l21")
+        show(c); tap(700f, 50f); shot("espera"); tap(700f, 50f); gear(8); assertEquals("L21", c.gear); shot("l21")
     }
 
     @Test fun `el interruptor cambia el modo de cada caja y se guarda`() {
@@ -85,24 +85,24 @@ class PlatesTest {
         toNeutral(); assertEquals("N", c.gear); c.gas = .2f; tap(650f, 366f); assertFalse(c.sequential); assertTrue("gas" in v.notice)
         c.gas = 0f; tap(650f, 366f); assertTrue(c.sequential)
     }
-    private fun toNeutral() { touch(MotionEvent.ACTION_DOWN, 454f, 250f); touch(MotionEvent.ACTION_MOVE, 454f, 222f); touch(MotionEvent.ACTION_UP, 454f, 222f) }
+    private fun toNeutral() { touch(MotionEvent.ACTION_DOWN, 454f, 264f); touch(MotionEvent.ACTION_MOVE, 454f, 236f); touch(MotionEvent.ACTION_UP, 454f, 236f) }
     @Test fun `la Raiden 21 se maneja con la palanca en H`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c)
         val up = 31; val down = 32; val n = 2
         for (s in 2..8) { gear(s); assertEquals("L${s - 1}", c.gear); assertEquals(listOf(up), presses(c)) }
         // El rango se prepara con la marcha puesta y entra al pasar por neutral.
-        tap(637f, 40f); assertEquals("L7", c.gear); assertEquals(emptyList<Int>(), presses(c))
+        tap(700f, 50f); assertEquals("L7", c.gear); assertEquals(emptyList<Int>(), presses(c))
         for (s in 2..8) { gear(s); assertEquals("L${s + 6}", c.gear); assertEquals(listOf(up), presses(c)) }
-        tap(637f, 40f); for (s in 2..8) { gear(s); assertEquals("L${s + 13}", c.gear); assertEquals(listOf(up), presses(c)) }
+        tap(700f, 50f); for (s in 2..8) { gear(s); assertEquals("L${s + 13}", c.gear); assertEquals(listOf(up), presses(c)) }
         gear(7); assertEquals("L20", c.gear); assertEquals(listOf(down), presses(c))
         gear(4); assertEquals("L17", c.gear); assertEquals("saltar manda los que faltan", listOf(down, down, down), presses(c))
-        repeat(3) { tap(637f, 80f) }; gear(1); assertEquals("RL", c.gear); assertEquals(listOf(n, down), presses(c))
-        tap(637f, 40f); gear(1); assertEquals("RH", c.gear); assertEquals(listOf(down), presses(c))
+        repeat(3) { tap(700f, 110f) }; gear(1); assertEquals("RL", c.gear); assertEquals(listOf(n, down), presses(c))
+        tap(700f, 50f); gear(1); assertEquals("RH", c.gear); assertEquals(listOf(down), presses(c))
     }
     @Test fun `en la H de cada Raiden y Eaton se llega a todas las marchas`() {
         for (ch in all().filter { it.box.isSequence && it.model!!.lever }) for (range in ch.model!!.groups.indices) {
             val m = ch.model!!; val c = Cab(ch); show(c); val seen = mutableListOf<String>()
-            repeat(range) { tap(637f, 40f) }; assertEquals(range, c.grid!!.range)
+            repeat(range) { tap(700f, 50f) }; assertEquals(range, c.grid!!.range)
             for (s in 1..m.slots) {
                 gear(s); presses(c); val k = m.at(s, range)
                 assertEquals("${m.id} $s", if (k == 0) "N" else if (k > 0) m.forward[k - 1] else m.reverse[-k - 1], c.gear)
@@ -129,7 +129,7 @@ class PlatesTest {
         assertEquals("RH/RL/RDR 6/2/DR1 7/DR5/DR2 8/3/DR3 9/4/1 10/5/DR4", h("EATON 15"))
         assertEquals("R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/", h("EATON 8LL"))
         val c = Cab(Choice(Box.OTHER, Model.OTHERS[1])); show(c); gear(1); assertEquals("R1", c.gear); presses(c)
-        tap(637f, 40f); gear(1); assertEquals("R2", c.gear); tap(637f, 40f); gear(1); assertEquals("R3", c.gear); assertEquals(listOf(32, 32), presses(c)); gear(5); assertEquals("8", c.gear)
+        tap(700f, 50f); gear(1); assertEquals("R2", c.gear); tap(700f, 50f); gear(1); assertEquals("R3", c.gear); assertEquals(listOf(32, 32), presses(c)); gear(5); assertEquals("8", c.gear)
         assertEquals(listOf(2) + List(11) { 31 }, presses(c))
     }
     @Test fun `un dedo que cae en otra columna no mete la marcha de al lado`() {
@@ -155,7 +155,7 @@ class PlatesTest {
             org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); size(1830, 824)
             if (c.grid != null) { gear(3); toNeutral(); assertEquals("N", c.gear) } else { tap(680f, if (auto) 235f else 140f); assertNotEquals("N", c.gear); c.shift(true) }
             val lever = ch.box.isSequence && ch.model!!.lever
-            val nx = if (lever) 580f else 455f; val ny = if (c.grid != null) 222f else if (lever) 305f else 340f
+            val nx = if (lever) 580f else 455f; val ny = if (c.grid != null) 236f else if (lever) 305f else 340f
             touch(MotionEvent.ACTION_DOWN, nx, ny)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
             assertEquals(name(ch), "Caja emparejada en N", v.notice); touch(MotionEvent.ACTION_UP, nx, ny)
@@ -168,6 +168,22 @@ class PlatesTest {
         touch(MotionEvent.ACTION_MOVE, 465f, 300f); assertEquals("D", c.gear); touch(MotionEvent.ACTION_MOVE, 465f, 200f); touch(MotionEvent.ACTION_MOVE, 465f, 90f)
         touch(MotionEvent.ACTION_UP, 465f, 90f); assertEquals("R", c.gear)
         assertEquals(listOf(3, 2, 1), presses(c)); tap(549f, 87f); assertEquals("repite la marcha puesta", listOf(1), presses(c))
+    }
+    @Test fun `los selectores de la placa van directo a H, L, HI y LO`() {
+        val c = Cab(); show(c); val s = { c.shifter }
+        repeat(2) { tap(440f, 60f); assertTrue(s().splitHigh) }; repeat(2) { tap(440f, 105f); assertFalse(s().splitHigh) }
+        repeat(2) { tap(610f, 60f); assertTrue(s().high) }; shot("selectores"); repeat(2) { tap(610f, 105f); assertFalse(s().high) }
+        tap(520f, 80f); assertTrue(s().splitHigh); tap(690f, 80f); assertTrue(s().high) // el dibujo alterna
+        // La de 13 solo divide en rango alto; la de 10 no tiene splitter.
+        val b = Cab(Choice(Box.EATON13)); show(b); tap(440f, 60f); assertFalse(b.shifter.splitHigh); tap(610f, 60f); tap(440f, 60f); assertTrue(b.shifter.splitHigh)
+        val a = Cab(Choice(Box.EATON10)); show(a); tap(440f, 60f); assertFalse(a.shifter.splitHigh); tap(610f, 60f); assertTrue(a.shifter.high)
+    }
+    @Test fun `el selector de rango va directo a cada rango`() {
+        for (ch in all().filter { it.box.isSequence && it.model!!.lever && it.model!!.groups.size > 1 }) {
+            val c = Cab(ch); show(c); val n = c.grid!!.ranges
+            for (i in listOf(n - 1, 0, n - 1) + (0 until n)) { tap(610f, 43f + (n - 1 - i + .5f) * 78 / n); assertEquals(name(ch), i, c.grid!!.range) }
+            assertEquals("N", c.gear); assertEquals(emptyList<Int>(), presses(c))
+        }
     }
     private fun presses(c: Cab): List<Int> {
         val out = mutableListOf<Int>(); var old = 0

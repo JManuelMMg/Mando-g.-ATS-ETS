@@ -227,20 +227,16 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val s = cab.shifter
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
         if (cab.choice.box == Box.EATON10) {
-            text(c, "EATON FULLER", 424f, 47f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "10 VELOCIDADES", 424f, 72f, 20f, AMBER, align = Paint.Align.LEFT)
+            text(c, "EATON FULLER", 424f, 60f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "10 VELOCIDADES", 424f, 87f, 20f, AMBER, align = Paint.Align.LEFT)
         } else {
-            val live = s.splitActive; val off = 0xFF4A4C50.toInt()
-            text(c, "SPLITTER", 415f, 60f, 12f, if (live) Color.WHITE else off, plateFont, Paint.Align.LEFT)
-            text(c, "H", 496f, 45f, 17f, if (!live) off else if (s.splitHigh) AMBER else DIM, plateFont)
-            text(c, "L", 496f, 75f, 17f, if (!live) off else if (s.splitHigh) DIM else AMBER, plateFont)
+            val live = s.splitActive
+            selector(c, SPLIT_L, SPLIT_R, "SPLITTER SELECTOR", listOf("H", "L"), if (s.splitHigh) 0 else 1, 48f, 554f, live)
             pic.alpha = if (live) 255 else 80
-            img(c, if (s.splitHigh) R.drawable.split_h else R.drawable.split_l, 506f, 24f, 86f, 73f)
+            img(c, if (s.splitHigh) R.drawable.split_h else R.drawable.split_l, 471f, 43f, 92f, 78f)
             pic.alpha = 255
         }
-        text(c, if (s.waiting) "ESPERA" else "RANGE", 595f, 60f, 12f, if (s.waiting) AMBER else Color.WHITE, plateFont, Paint.Align.LEFT)
-        text(c, "HI", 661f, 45f, 17f, if (s.high) AMBER else DIM, plateFont); text(c, "LO", 661f, 75f, 17f, if (s.high) DIM else AMBER, plateFont)
-        img(c, if (s.high) R.drawable.range_hi else R.drawable.range_lo, 677f, 20f, 58f, 81f)
-        box(c, 417f, 107f, 728f, 108f, 0f, 0xFF55575B.toInt())
+        selector(c, RANGE_L, RANGE_R, if (s.waiting) "ESPERA" else "RANGE SELECTOR", listOf("HI", "LO"), if (s.high) 0 else 1, 60f, 686f)
+        img(c, if (s.high) R.drawable.range_hi else R.drawable.range_lo, 660f, 43f, 57f, 80f)
 
         for (x in COLX) box(c, x - 1.5f, CELL_TOP, x + 1.5f, CELL_BOTTOM, 0f, Color.WHITE)
         box(c, COLX[0], GY - 1.5f, COLX[2], GY + 1.5f, 0f, Color.WHITE)
@@ -253,12 +249,28 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             if (hi == lo) cellLow(c, lo, here == b) else cell(c, x, y, hi, lo, here == b)
         }
 
-        val kx = GX + s.x * GW; val ky = GT + s.y * GH
+        val kx = GX + s.x * GW; val ky = GY + (s.y - .5f) * 206
         shadow(c, kx, ky + 6, 40f)
         p.style = Paint.Style.FILL; p.color = 0xFFD5D7D9.toInt(); c.drawCircle(kx, ky, 32f, p)
         img(c, R.drawable.knob, kx - 30, ky - 30, 60f, 60f)
         text(c, s.gear, kx, ky, 18f, AMBER, plateFont)
     }
+
+    /** Selector de la placa: recuadro, título con flecha hacia su dibujo ([px]) y una tecla por posición, la más alta arriba. */
+    private fun selector(c: Canvas, l: Float, r: Float, title: String, names: List<String>, at: Int, w: Float, px: Float, live: Boolean = true) {
+        val wait = title == "ESPERA"; val line = if (!live) Dash.OFF else if (wait) AMBER else Color.WHITE
+        frame(c, l, SEL_T, r, SEL_B, 9f, 1.5f, line); text(c, title, l + 8, 33f, 10.5f, line, plateFont, Paint.Align.LEFT)
+        val from = l + 12 + t.measureText(title)
+        if (px > from) { box(c, from, 32.4f, px + .6f, 33.6f, 0f, line); box(c, px - .6f, 33f, px + .6f, 38f, 0f, line); triangle(c, px, 40f, 1, line, 2.6f) }
+        val h = (KEYS_B - KEYS_T + 4) / names.size
+        names.forEachIndexed { i, n ->
+            val y = KEYS_T + i * h; val on = i == at && live
+            box(c, l + 7, y, l + 7 + w, y + h - 4, 7f, if (on) AMBER else 0xFF2B2C2F.toInt()); frame(c, l + 7, y, l + 7 + w, y + h - 4, 7f, 1.5f, if (!live) Dash.OFF else if (on) AMBER else CHROME)
+            text(c, n, l + 7 + w / 2, y + h / 2 - 2, if (names.size > 2) 19f else 25f, if (!live) Dash.OFF else if (on) INK else CREAM)
+        }
+    }
+    /** Tecla del selector que está a esa altura. */
+    private fun keyAt(y: Float, n: Int) = ((y - KEYS_T) / (KEYS_B - KEYS_T) * n).toInt().coerceIn(0, n - 1)
 
     private inline fun cellFrame(c: Canvas, x: Float, y: Float, top: Int, bottom: Int, inside: () -> Unit) {
         dst.set(x - 37, y - 33, x + 37, y + 33); path.rewind(); path.addRoundRect(dst, 13f, 13f, Path.Direction.CW)
@@ -383,14 +395,12 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     private fun drawGrid(c: Canvas, g: RangeShifter) {
         val m = cab.choice.model!!; val xs = g.columns.map { GX + it * GW }; val gap = xs[1] - xs[0]
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, m.brand, 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, if (m.number.all { it.isDigit() }) "${m.number} VELOCIDADES" else m.number, 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
-        if (g.ranges == 1) text(c, cab.gear, 670f, 58f, 66f, AMBER)
+        text(c, m.brand, 422f, 60f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, if (m.number.all { it.isDigit() }) "${m.number} VELOCIDADES" else m.number, 422f, 87f, 20f, AMBER, align = Paint.Align.LEFT)
+        if (g.ranges == 1) text(c, cab.gear, 660f, 75f, 84f, AMBER)
         else {
-            text(c, if (g.waiting) "ESPERA" else "RANGE", 579f, 58f, 12f, if (g.waiting) AMBER else Color.WHITE, plateFont)
-            m.groups.forEachIndexed { i, (s, _) -> text(c, s, 637f, 58f + ((g.ranges - 1) / 2f - i) * 24, 18f, if (g.range == i) AMBER else DIM) }
-            img(c, when (g.range) { 0 -> R.drawable.range_lo; g.ranges - 1 -> R.drawable.range_hi; else -> R.drawable.range_mid }, 672f, 19f, 56f, 78f)
+            selector(c, GRID_L, RANGE_R, if (g.waiting) "ESPERA" else "RANGE SELECTOR", m.groups.map { it.first }.reversed(), g.ranges - 1 - g.range, 88f, 692f)
+            img(c, when (g.range) { 0 -> R.drawable.range_lo; g.ranges - 1 -> R.drawable.range_hi; else -> R.drawable.range_mid }, 666f, 43f, 57f, 80f)
         }
-        box(c, 417f, 97f, 728f, 98f, 0f, 0xFF55575B.toInt())
 
         // Si la última columna solo tiene casilla arriba, su línea termina en neutral.
         xs.forEachIndexed { i, x -> box(c, x - 1.5f, GRID_TOP, x + 1.5f, if (i * 2 + 2 > m.slots) GRID_Y + 1.5f else GRID_BOTTOM, 0f, Color.WHITE) }
@@ -401,17 +411,17 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val half = minOf(36f, gap / 2 - 2.5f)
         for (slot in 1..m.slots) {
             val x = xs[(slot - 1) / 2]; val y = if (slot % 2 == 1) GRID_TOP else GRID_BOTTOM
-            dst.set(x - half, y - 36, x + half, y + 36); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
+            dst.set(x - half, y - 33, x + half, y + 33); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
             c.save(); c.clipPath(path)
-            val names = m.labels(slot); val h = 72f / names.size; val size = when (names.size) { 1 -> 34f; 2 -> 28f; else -> 23f }
+            val names = m.labels(slot); val h = 66f / names.size; val size = when (names.size) { 1 -> 34f; 2 -> 28f; else -> 21f }
             names.forEachIndexed { i, n ->
                 val on = n == cab.gear; val low = i > 0 && i == names.size - 1
-                box(c, x - half, y - 36 + i * h, x + half, y - 36 + (i + 1) * h, 0f, if (on) AMBER else if (n == "") GAP else if (low) INK else if (i == 0) Color.WHITE else SILVER)
-                text(c, n, x, y - 36 + (i + .5f) * h, size, if (low && !on) Color.WHITE else INK, plateFont)
+                box(c, x - half, y - 33 + i * h, x + half, y - 33 + (i + 1) * h, 0f, if (on) AMBER else if (n == "") GAP else if (low) INK else if (i == 0) Color.WHITE else SILVER)
+                text(c, n, x, y - 33 + (i + .5f) * h, size, if (low && !on) Color.WHITE else INK, plateFont)
             }
-            c.restore(); frame(c, x - half, y - 36, x + half, y + 36, 12f, 2f, Color.WHITE)
+            c.restore(); frame(c, x - half, y - 33, x + half, y + 33, 12f, 2f, Color.WHITE)
         }
-        knob(c, GX + g.x * GW, GRID_T + g.y * GRID_H, 27f, cab.gear, 18f)
+        knob(c, GX + g.x * GW, GRID_Y + (g.y - .5f) * 170, 24f, cab.gear, 17f)
         modeBar(c)
     }
 
@@ -761,7 +771,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** La H de las Raiden y las Eaton de Otras. Dejar el dedo quieto en neutral empareja, como mantener N. */
     private fun grabGrid(g: RangeShifter, x: Float, y: Float): Grip? = when {
         y >= 345 -> grabMode(x)
-        y < 98 -> if (x >= 560 && g.ranges > 1) tap { g.changeRange(y < 58) } else null
+        y < SEL_B + 2 -> if (x < GRID_L || g.ranges == 1) null else if (x < GRID_L + 98) tap { g.chooseRange(g.ranges - 1 - keyAt(y, g.ranges)) } else tap { g.changeRange(y < 83) }
         else -> own("lever") {
             if (g.slot == 0 && abs(y - GRID_Y) < GRID_H * .1f) postDelayed(resync, 600)
             val mv = { px: Float, py: Float ->
@@ -818,7 +828,10 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         cab.grid != null -> grabGrid(cab.grid!!, x, y)
         cab.stepped -> grabStepped(x, y)
         !cab.choice.box.isH -> grabSelector(x, y)
-        y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }
+        y < SEL_B + 2 -> cab.shifter.let { s -> when {
+            x < RANGE_L - 3 -> if (!s.splitActive) null else tap { if (x > SPLIT_L + 58 || s.splitHigh != (keyAt(y, 2) == 0)) s.toggleSplit() }
+            else -> tap { if (x > RANGE_L + 70 || s.high != (keyAt(y, 2) == 0)) s.toggleRange() }
+        } }
         else -> own("lever") {
             val mv = { px: Float, py: Float ->
                 val before = cab.shifter.slot
@@ -853,11 +866,14 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     companion object {
         const val W = 915f; const val H = 412f
         private const val WX = 242f; private const val WY = 220f
-        private const val GX = 408f; private const val GT = 109f; private const val GW = 329f; private const val GH = 285f; private const val GY = GT + GH / 2
+        private const val GX = 408f; private const val GT = 132f; private const val GW = 329f; private const val GH = 258f; private const val GY = GT + GH / 2
         private val COLX = Shifter.COLS.map { GX + it * GW }
         private const val CELL_TOP = GT + .125f * GH; private const val CELL_BOTTOM = GT + .875f * GH
         private const val SILVER = 0xFFB4B7BC.toInt(); private const val GAP = 0xFF303236.toInt()
-        private const val GRID_T = 101f; private const val GRID_H = 242f; private const val GRID_Y = 222f; private const val GRID_TOP = 138f; private const val GRID_BOTTOM = 306f
+        private const val GRID_T = 128f; private const val GRID_H = 216f; private const val GRID_Y = 236f; private const val GRID_TOP = 164f; private const val GRID_BOTTOM = 308f
+        /** Selectores de splitter y rango, arriba de la placa: recuadros y teclas. */
+        private const val SEL_T = 23f; private const val SEL_B = 127f; private const val KEYS_T = 43f; private const val KEYS_B = 121f
+        private const val SPLIT_L = 413f; private const val SPLIT_R = 569f; private const val RANGE_L = 575f; private const val RANGE_R = 732f; private const val GRID_L = 563f
         private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f); private val GATE_X = listOf(449f, 507.5f, 566f)
         /** Placa con retardador: esquina, tamaño y ancho de sus barras. */
         private const val PLATE_X = 407f; private const val PLATE_Y = 17f; private const val SMALL = .836f; private const val BARS = 321f

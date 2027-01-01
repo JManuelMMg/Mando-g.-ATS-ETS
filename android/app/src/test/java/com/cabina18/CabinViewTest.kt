@@ -50,7 +50,7 @@ class CabinViewTest {
         press(0, 868f, 313f); assertEquals(0f, cab.gas, .01f)
         drag(0, 868f, 313f - 168f); assertEquals(1f, cab.gas, .01f)
         press(1, 242f, 90f); drag(1, 372f, 220f); assertEquals(90f, cab.wheel.angle, .5f)
-        press(2, 572f, 251f); drag(2, 678f, 251f); drag(2, 678f, 380f); assertEquals("4L", cab.shifter.gear)
+        press(2, 572f, 261f); drag(2, 678f, 261f); drag(2, 678f, 380f); assertEquals("4L", cab.shifter.gear)
         v.connected = true; shot("manejo")
         lift(0); assertEquals(0f, cab.gas, 0f); assertEquals(90f, cab.wheel.angle, .5f); assertEquals("4L", cab.shifter.gear)
         lift(1); lift(2); assertEquals("4L", cab.shifter.gear)
@@ -88,16 +88,16 @@ class CabinViewTest {
         openBoxes(); shot("selector")
         tap(150f, 140f); assertEquals(CabinView.Screen.MODELS, v.screen); shot("modelos-raiden")
         tap(460f, 320f); assertEquals(CabinView.Screen.VERSION, v.screen); shot("version"); tap(700f, 220f); assertEquals(5, cab.maxRetarder); assertEquals("21", cab.choice.model!!.number); assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(cab.choice, saved)
-        tap(637f, 40f); press(0, 572f, 222f); drag(0, 454f, 222f); drag(0, 454f, 300f); assertEquals("L8", cab.gear); shot("caja-1")
-        drag(0, 454f, 222f); assertEquals("cruzar neutral no lo manda", "L8", cab.gear); lift(0); assertEquals("N", cab.gear)
+        tap(700f, 50f); press(0, 572f, 236f); drag(0, 454f, 236f); drag(0, 454f, 300f); assertEquals("L8", cab.gear); shot("caja-1")
+        drag(0, 454f, 236f); assertEquals("cruzar neutral no lo manda", "L8", cab.gear); lift(0); assertEquals("N", cab.gear)
         openBoxes(); tap(450f, 140f); shot("modelos-automatica"); tap(650f, 30f); shot("modelos-automatica-2"); tap(650f, 30f); tap(100f, 90f); assertNull(cab.choice.model); assertEquals(Box.AUTOMATIC, cab.choice.box)
         tap(490f, 330f); assertEquals("D", cab.gear); shot("caja-2"); tap(490f, 200f)
         openBoxes(); tap(750f, 140f); tap(200f, 220f); assertEquals(Box.EATON10, cab.choice.box)
-        tap(660f, 60f); press(0, 572f, 251f); drag(0, 678f, 251f); drag(0, 678f, 380f); assertEquals("10", cab.gear); shot("caja-3"); drag(0, 678f, 251f); lift(0)
+        tap(660f, 60f); press(0, 572f, 261f); drag(0, 678f, 261f); drag(0, 678f, 380f); assertEquals("10", cab.gear); shot("caja-3"); drag(0, 678f, 261f); lift(0)
         openBoxes(); tap(150f, 320f); tap(120f, 220f); assertEquals(Box.EATON13, cab.choice.box); shot("caja-4-bajo")
-        tap(660f, 60f); tap(500f, 60f); press(0, 572f, 251f); drag(0, 572f, 130f); assertEquals("5H", cab.gear); shot("caja-4"); drag(0, 572f, 251f); lift(0)
+        tap(660f, 60f); tap(500f, 60f); press(0, 572f, 261f); drag(0, 572f, 130f); assertEquals("5H", cab.gear); shot("caja-4"); drag(0, 572f, 261f); lift(0)
         openBoxes(); tap(750f, 320f); shot("modelos-otras"); tap(460f, 100f); tap(200f, 220f); assertEquals("EATON 15", cab.choice.model!!.id)
-        press(0, 572f, 222f); drag(0, 454f, 222f); drag(0, 454f, 300f); assertEquals("DR1", cab.gear); shot("caja-6"); drag(0, 454f, 222f); lift(0)
+        press(0, 572f, 236f); drag(0, 454f, 236f); drag(0, 454f, 300f); assertEquals("DR1", cab.gear); shot("caja-6"); drag(0, 454f, 236f); lift(0)
         openBoxes(); tap(450f, 320f); shot("version-18"); tap(100f, 220f); assertEquals(Choice.FACTORY, cab.choice); assertEquals(Choice.FACTORY, saved)
         // Un teléfono angosto.
         size(1280, 720); shot("angosto-caja-5"); cab.choose(Choice(Box.SEQUENTIAL)); shot("angosto-caja-1")
@@ -107,7 +107,7 @@ class CabinViewTest {
     @Test fun `con gas o marcha no abre el selector y lo dice`() {
         press(0, 868f, 145f); press(1, 126f, 375f); lift(1)
         assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(1f, cab.gas, .01f); assertTrue("gas" in v.notice); shot("aviso"); lift(0)
-        press(0, 572f, 251f); drag(0, 572f, 130f); lift(0); tap(126f, 375f)
+        press(0, 572f, 261f); drag(0, 572f, 130f); lift(0); tap(126f, 375f)
         assertEquals(CabinView.Screen.CABIN, v.screen); assertTrue("neutral" in v.notice)
     }
     @Test fun `secuencial con gas y volante a la vez`() {
@@ -120,8 +120,8 @@ class CabinViewTest {
     @Test fun `mantener N empareja y un toque corto no`() {
         ShadowChoreographer.setPaused(true) // en pantalla de verdad: sin ella Android no cuenta el tiempo del toque
         val a = Robolectric.buildActivity(android.app.Activity::class.java).setup().get(); a.setContentView(v); idle(50); size(1830, 824)
-        cab.choose(Choice(Box.SEQUENTIAL)); tap(572f, 222f); idle(1000); assertEquals("", v.notice)
-        press(0, 572f, 222f); idle(700); assertTrue("emparejada" in v.notice); lift(0)
+        cab.choose(Choice(Box.SEQUENTIAL)); tap(572f, 236f); idle(1000); assertEquals("", v.notice)
+        press(0, 572f, 236f); idle(700); assertTrue("emparejada" in v.notice); lift(0)
     }
     @Test fun `atras sale de la eleccion paso a paso`() {
         assertFalse(v.back()); openBoxes(); tap(150f, 140f); assertTrue(v.back()); assertEquals(CabinView.Screen.BOXES, v.screen)

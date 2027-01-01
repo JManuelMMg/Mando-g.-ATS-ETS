@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 	"math"
+
+	"golang.org/x/image/font"
 )
 
 // La ventana enseña las dos pantallas de la app, una debajo de otra, con las mismas
@@ -291,7 +293,7 @@ func (s *scene) failure(msg string) {
 
 const (
 	wheelX, wheelY  = 242., 220.
-	gx, gt, gw, gh  = 408., 109., 329., 285.
+	gx, gt, gw, gh  = 408., 132., 329., 258.
 	gy              = gt + gh/2
 	cellTop, cellBo = gt + .125*gh, gt + .875*gh
 )
@@ -310,11 +312,9 @@ func (s *scene) fixed() {
 // plaque pinta lo fijo de la placa en H.
 func (s *scene) plaque(box uint8) {
 	if box == eaton10 {
-		s.text("EATON FULLER", 424, 47, 20, white, s.narrow, left)
-		s.text("10 VELOCIDADES", 424, 72, 20, amber, s.narrow, left)
+		s.text("EATON FULLER", 424, 60, 20, white, s.narrow, left)
+		s.text("10 VELOCIDADES", 424, 87, 20, amber, s.narrow, left)
 	}
-	s.text("RANGE", 595, 60, 12, white, s.plate, left)
-	s.box(417, 107, 728, 108, 0, 0xFF55575B)
 	s.box(gx+cols[0]*gw, gy-1.5, gx+cols[2]*gw, gy+1.5, 0, white)
 	for _, c := range cols {
 		s.box(gx+c*gw-1.5, cellTop, gx+c*gw+1.5, cellBo, 0, white)
@@ -448,19 +448,15 @@ var cells = map[uint8][5][2]string{
 
 func (s *scene) lever(v Look) {
 	if v.Box != eaton10 {
-		const off = 0xFF4A4C50
 		live := v.Box == eaton18 || v.High && v.Slot != 1 // la de 13 solo divide de 5 a 8
-		s.text("SPLITTER", 415, 60, 12, pick(live, white, off), s.plate, left)
-		s.text("H", 496, 45, 17, pick(live, pick(v.Split, amber, dim), off), s.plate, center)
-		s.text("L", 496, 75, 17, pick(live, pick(v.Split, dim, amber), off), s.plate, center)
-		s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 506, 24, 86, 73)
+		s.chooser(413, 569, "SPLITTER SELECTOR", []string{"H", "L"}, pick(v.Split, 0, 1), 48, 554, live)
+		s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 471, 43, 92, 78)
 		if !live {
-			s.box(506, 24, 592, 97, 0, 0xB00B0B0C)
+			s.box(470, 42, 564, 122, 0, 0xB00B0B0C)
 		}
 	}
-	s.text("HI", 661, 45, 17, pick(v.High, amber, dim), s.plate, center)
-	s.text("LO", 661, 75, 17, pick(v.High, dim, amber), s.plate, center)
-	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[v.High], 677, 20, 58, 81)
+	s.chooser(575, 732, "RANGE SELECTOR", []string{"HI", "LO"}, pick(v.High, 0, 1), 60, 686, true)
+	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[v.High], 660, 43, 57, 80)
 
 	var cx [3]float64
 	for i, c := range cols {
@@ -474,12 +470,36 @@ func (s *scene) lever(v Look) {
 
 	kx, ky := gx+.5*gw, gy
 	if v.Slot > 0 {
-		kx, ky = cx[(v.Slot-1)/2], gt+[]float64{.34, .66}[(v.Slot-1)%2]*gh
+		kx, ky = cx[(v.Slot-1)/2], gy+[]float64{-.16, .16}[(v.Slot-1)%2]*206
 	}
 	s.shadow(kx, ky+6, 40)
 	s.disc(kx, ky, 32, 0xFFD5D7D9)
 	s.pic("knob.webp", kx-30, ky-30, 60, 60)
 	s.text(v.Gear, kx, ky, 18, amber, s.plate, center)
+}
+
+// chooser es un selector de la placa: recuadro, título con flecha hacia su dibujo (px) y una
+// tecla por posición, la más alta arriba. at es la puesta, o -1 si no se sabe.
+func (s *scene) chooser(l, r float64, title string, names []string, at uint32, w, px float64, live bool) {
+	line := pick(live, white, grey)
+	s.frame(l, 23, r, 127, 9, 1.5, line)
+	s.text(title, l+8, 33, 10.5, line, s.plate, left)
+	from := l + 12 + float64(font.MeasureString(s.face(s.plate, 10.5), title))/64/s.scale
+	if px > from {
+		s.box(from, 32.4, px+.6, 33.6, 0, line)
+		s.box(px-.6, 33, px+.6, 38, 0, line)
+		s.triangle(px, 40, 1, 2.6, line)
+	}
+	h, size := 82/float64(len(names)), 25.
+	if len(names) > 2 {
+		size = 19
+	}
+	for i, n := range names {
+		y, on := 43+float64(i)*h, uint32(i) == at && live
+		s.box(l+7, y, l+7+w, y+h-4, 7, pick(on, amber, 0xFF2B2C2F))
+		s.frame(l+7, y, l+7+w, y+h-4, 7, 1.5, pick(live, pick(on, amber, chrome), grey))
+		s.text(n, l+7+w/2, y+h/2-2, size, pick(live, pick(on, ink, cream), grey), s.narrow, center)
+	}
 }
 
 // cell es una casilla de la placa: arriba la marcha de rango alto y abajo la de rango bajo.

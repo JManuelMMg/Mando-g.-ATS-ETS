@@ -3,7 +3,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.cabina18"
     compileSdk = 35
-    defaultConfig { applicationId = "com.cabina18"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "1.7.1" }
+    defaultConfig { applicationId = "com.cabina18"; minSdk = 26; targetSdk = 35; versionCode = 10; versionName = "1.8" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     // Llave propia: las versiones nuevas deben firmarse con la misma para instalarse encima.

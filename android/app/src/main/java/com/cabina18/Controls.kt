@@ -135,7 +135,8 @@ class RangeShifter(private val model: Model) {
     /** Marcha que pide la palanca: 0 neutral, positivo adelante y negativo reversa. */
     val target get() = if (slot == 0) 0 else model.at(slot, engaged)
 
-    fun changeRange(up: Boolean) { range = (range + if (up) 1 else -1).coerceIn(0, ranges - 1); if (slot == 0) engaged = range }
+    fun changeRange(up: Boolean) = chooseRange(range + if (up) 1 else -1)
+    fun chooseRange(to: Int) { range = to.coerceIn(0, ranges - 1); if (slot == 0) engaged = range }
 
     /** El dedo toca la pantalla: nunca mete una marcha, solo acerca la palanca si está en neutral. */
     fun grab(px: Float) { if (slot == 0) move(px, .5f) }

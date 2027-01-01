@@ -201,6 +201,9 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
+// nowhere es ninguna tecla puesta.
+const nowhere = ^uint32(0)
+
 // grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
 // El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
 func (s *scene) grid(v Look, m *model) {
@@ -211,27 +214,30 @@ func (s *scene) grid(v Look, m *model) {
 			here, tier = i, len(names)-1-k
 		}
 	}
-	s.text(m.brand, 422, 44, 20, white, s.narrow, left)
-	s.text(m.heading(), 422, 70, 20, amber, s.narrow, left)
+	s.text(m.brand, 422, 60, 20, white, s.narrow, left)
+	s.text(m.heading(), 422, 87, 20, amber, s.narrow, left)
 	if ranges == 1 {
-		s.text(v.Gear, 670, 58, 66, amber, s.narrow, center)
+		s.text(v.Gear, 660, 75, 84, amber, s.narrow, center)
 	} else {
 		forward := slices.Contains(m.forward, v.Gear)
-		s.text("RANGE", 579, 58, 12, white, s.plate, center)
+		names, at := make([]string, ranges), nowhere
 		for i, g := range m.groups {
-			s.text(g.title, 637, 58+(float64(ranges-1)/2-float64(i))*24, 18, pick(forward && tier == i, amber, dim), s.narrow, center)
+			names[ranges-1-i] = g.title
 		}
+		if forward {
+			at = uint32(ranges - 1 - tier)
+		}
+		s.chooser(563, 732, "RANGE SELECTOR", names, at, 88, 692, true)
 		pic := "range_lo.webp"
 		if forward && tier == ranges-1 {
 			pic = "range_hi.webp"
 		} else if forward && tier > 0 {
 			pic = "range_mid.webp"
 		}
-		s.pic(pic, 672, 19, 56, 78)
+		s.pic(pic, 666, 43, 57, 80)
 	}
-	s.box(417, 97, 728, 98, 0, 0xFF55575B)
 
-	const top, mid, bottom = 138., 222., 306.
+	const top, mid, bottom = 164., 236., 308.
 	xs := [][]float64{{.18, .5, .82}, {.14, .38, .62, .86}, {.115, .3075, .5, .6925, .885}}[(len(slots)+1)/2-3]
 	xs = slices.Clone(xs)
 	for i := range xs {
@@ -253,7 +259,7 @@ func (s *scene) grid(v Look, m *model) {
 		if n%2 == 1 {
 			y = bottom
 		}
-		h, size := 72/float64(len(names)), [3]float64{34, 28, 23}[last]
+		h, size := 66/float64(len(names)), [3]float64{34, 28, 21}[last]
 		color := func(i int) uint32 {
 			switch {
 			case names[i] == v.Gear:
@@ -267,25 +273,25 @@ func (s *scene) grid(v Look, m *model) {
 			}
 			return 0xFFB4B7BC
 		}
-		s.box(x-half, y-36, x+half, y+36, 12, color(0))
+		s.box(x-half, y-33, x+half, y+33, 12, color(0))
 		if last == 2 {
-			s.box(x-half, y-36+h, x+half, y-36+2*h, 0, color(1))
+			s.box(x-half, y-33+h, x+half, y-33+2*h, 0, color(1))
 		}
 		if last > 0 {
-			t := y + 36 - h
-			s.fill(new(path).move(x-half, t).line(x+half, t).line(x+half, y+24).curve(x+half, y+30.6, x+half-5.4, y+36, x+half-12, y+36).
-				line(x-half+12, y+36).curve(x-half+5.4, y+36, x-half, y+30.6, x-half, y+24), image.NewUniform(argb(color(last))))
+			t := y + 33 - h
+			s.fill(new(path).move(x-half, t).line(x+half, t).line(x+half, y+21).curve(x+half, y+27.6, x+half-5.4, y+33, x+half-12, y+33).
+				line(x-half+12, y+33).curve(x-half+5.4, y+33, x-half, y+27.6, x-half, y+21), image.NewUniform(argb(color(last))))
 		}
 		for i, g := range names {
-			s.text(g, x, y-36+(float64(i)+.5)*h, size, pick(i > 0 && i == last && g != v.Gear, white, ink), s.plate, center)
+			s.text(g, x, y-33+(float64(i)+.5)*h, size, pick(i > 0 && i == last && g != v.Gear, white, ink), s.plate, center)
 		}
-		s.frame(x-half, y-36, x+half, y+36, 12, 2, white)
+		s.frame(x-half, y-33, x+half, y+33, 12, 2, white)
 	}
 	kx, ky := gx+.5*gw, mid
 	if here >= 0 {
-		kx, ky = xs[here/2], [2]float64{101 + .42*242, 101 + .58*242}[here%2]
+		kx, ky = xs[here/2], [2]float64{mid - .08*170, mid + .08*170}[here%2]
 	}
-	s.knob(kx, ky, 27, v.Gear, 18)
+	s.knob(kx, ky, 24, v.Gear, 17)
 }
 
 // ranges es la placa de las Raiden y las Eaton de Otras: la H, o el modo secuencial.
