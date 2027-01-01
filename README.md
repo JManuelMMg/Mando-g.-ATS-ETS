@@ -201,6 +201,7 @@ Estos son iguales en todas las cajas:
 | 18 | Emergencia | 29 / 30 | Crucero − / + |
 
 ## Si algo falla
+- **El antivirus marca `Cabina18-PC.exe`:** puede ser una falsa alarma, porque el programa no tiene firma digital de pago y es poco conocido. No apagues el antivirus. Comprueba que tu archivo es el original: en PowerShell, `Get-FileHash .\Cabina18-PC.exe` debe dar lo mismo que `descargas/SHA256.txt`. Si no coincide, bórralo. Si coincide, envíalo a [Microsoft](https://www.microsoft.com/wdsi/filesubmission) para que lo revise, o compílalo tú.
 - **El punto sigue rojo después de actualizar:** casi siempre es que el `.exe` es el viejo. Ciérralo y abre el nuevo.
 - **La marcha del teléfono no es la del camión, al subir y bajar:** mantén pulsado N.
 - **Los cambios no entran después de tocar MODO:** pon en ATS la transmisión de ese modo. Ver [Modo PALANCA o SECUENCIAL](#modo-palanca-o-secuencial).
@@ -216,6 +217,7 @@ Estos son iguales en todas las cajas:
 ## Para compilar
 - App: `cd android && ./gradlew assembleRelease` (JDK 17+, SDK de Android 35).
 - Para firmar la app con tu propia llave, pon `cabina18.keystore` en `android/`. Sin ella se usa la llave de pruebas de tu PC. **No la subas al repositorio.**
-- PC: `cd pc && GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui" -o build/Cabina18-PC.exe .`
+- PC: `cd pc && GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-H windowsgui" -o build/Cabina18-PC.exe .` Con Go 1.27.5 sale idéntico al de `descargas/`; compáralo con `descargas/SHA256.txt`.
+- Nombre, versión e icono del `.exe`: cambia `pc/winres/` y ejecuta `go-winres make --arch amd64` en `pc/` ([go-winres](https://github.com/tc-hib/go-winres) 0.3.3).
 
 Tipografías: Barlow Condensed y Liberation Sans, ambas con licencia SIL OFL (ver `docs/licencias`). Las imágenes y letras de `pc/recursos` son copias de las de la app. Las piezas 3D se generan con `docs/render-3d/render.py`.
