@@ -38,10 +38,10 @@ var pages = [pageCount]page{
 		{{20, "ENGANCHE", "eng", hold}, {21, "CÁMARA", "cam", hold}, {22, "MAPA", "mapa", hold}},
 		{{23, "ACTIVAR", "act", hold}, {10, "CORNETA", "aire", hold}, {24, "RETARDER −", "rm", hold}, {25, "RETARDER +", "rp", hold}, {39, "ESTROBOS", "estrobo", toggle}},
 	}},
-	{"LUCES Y CLIMA", [][]control{
-		{{42, "LUCES OFF", "luzoff", tap}, {43, "POSICIÓN", "posicion", tap}, {44, "BAJAS", "luces", tap}},
-		{{17, "ALTAS", "altas", toggle}, {41, "CAMBIO\nDE LUCES", "destello", hold}},
-		{{18, "EMERGENCIA", "emer", toggle}, {40, "LUZ INTERIOR", "interior", toggle}},
+	{"LUCES Y CLIMA", [][]control{ // y la perilla de luces
+		{{41, "CAMBIO\nDE LUCES", "destello", hold}},
+		{{18, "EMERGENCIA", "emer", toggle}},
+		{{40, "LUZ INTERIOR", "interior", toggle}},
 	}},
 	{"FRENOS Y EJES", [][]control{
 		{{51, "FRENO\nDE MOTOR", "motor", hold}, {52, "FRENO MOTOR\nSÍ / NO", "retardo", toggle}, {53, "FRENO DEL\nREMOLQUE", "remolque", hold}, {54, "BLOQUEO\nDIFERENCIAL", "diferencial", toggle}},
@@ -72,7 +72,7 @@ func (p *page) place(n, row, i int) (x, y, w, h float64) {
 	case n == pageMain:
 		l, total, count = 190, 498, 5
 	case n == pageLights:
-		l, total = 236, 470
+		l, total = 504, 202
 	case n == pageBrakes:
 		l, total = 236, 675
 	case n == pageGame:

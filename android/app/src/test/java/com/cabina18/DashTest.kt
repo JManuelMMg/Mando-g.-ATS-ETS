@@ -54,8 +54,8 @@ class DashTest {
         assertEquals(Page.MAIN, cab.page)
         for (p in Page.entries) { tab(p.ordinal + 1); assertEquals(p, cab.page); shot(p.name.lowercase()); size(1280, 720); shot("angosto-${p.name.lowercase()}"); size(1830, 824) }
         // Todo encendido, para revisar los dos estados.
-        for (p in Page.entries) { p.rows.forEach { it.forEach { c -> cab.held.add(c.button) } }; cab.setWipers(3); cab.page = p; shot("${p.name.lowercase()}-encendida") }
-        cab.held.clear(); v.buttons = 32
+        for (p in Page.entries) { p.rows.forEach { it.forEach { c -> cab.held.add(c.button) } }; cab.setWipers(3); cab.setJake(2); cab.setBeam(2); cab.page = p; shot("${p.name.lowercase()}-encendida") }
+        cab.held.clear(); presses(200); v.buttons = 32
         for (p in Page.entries) { cab.page = p; shot("${p.name.lowercase()}-vjoy-32") }
         tab(0); assertEquals(CabinView.Screen.CABIN, v.screen)
         tap(362f, 36f); assertEquals("desde la cabina siempre abre la principal", Page.MAIN, cab.page)
@@ -69,7 +69,7 @@ class DashTest {
             seen += c.button
         }
         cab.page = Page.LIGHTS; tap(70f, 290f); tap(172f, 290f); assertEquals(listOf(19, 38), presses().sorted()); seen += 38
-        for (n in 33..37) seen += n; for (n in 45..50) seen += n // perilla y retardador, en sus pruebas
+        for (n in 33..37) seen += n; for (n in 45..50) seen += n; for (n in 42..44) seen += n // deslizadores y perilla, en sus pruebas
         assertEquals("los 72 nuevos tienen control", (33..104).toList(), seen.filter { it > 32 })
     }
     @Test fun `los botones y su forma de tocarse son los del pedido`() {
@@ -78,18 +78,44 @@ class DashTest {
         // Los delicados solo están en JUEGO.
         for (b in listOf(94, 98, 100, 102, 103, 104)) assertEquals(listOf(Page.GAME), Page.entries.filter { p -> p.rows.any { r -> r.any { it.button == b } } })
     }
-    @Test fun `el limpiaparabrisas va directo a cada nivel`() {
-        for ((page, cx, cy) in listOf(Triple(Page.MAIN, 584.4f, 128f), Triple(Page.LIGHTS, 120f, 137f))) for (n in listOf(3, 1, 4, 0, 2)) {
-            cab.page = page; val a = Math.toRadians(-116.0 + n * 58)
-            tap(cx + 70 * Math.sin(a).toFloat(), cy - 60 * Math.cos(a).toFloat()); assertEquals(n, cab.wipers); assertEquals(listOf(33 + n), presses()); assertTrue(cab.lit(33 + n))
-        }
-        cab.page = Page.LIGHTS; tap(70f, 290f); assertEquals(1, cab.wipers); repeat(2) { tap(70f, 290f) }; assertEquals(0, cab.wipers); repeat(5) { tap(172f, 290f) }; assertEquals(0, cab.wipers)
-        tap(120f, 137f); assertEquals("el centro no hace nada", 0, cab.wipers)
+    private fun slide(l: Float, w: Float, y: Float, n: Int, from: Int, to: Int, mid: () -> Unit = {}) {
+        fun x(i: Int) = l + (i + .5f) * w / (n + 1)
+        down(x(from), y); move((x(from) + x(to)) / 2, y); move(x(to), y + 20); mid(); up(x(to), y + 20)
     }
-    @Test fun `luces, estrobos y camaras recuerdan lo ultimo`() {
+    @Test fun `el limpiaparabrisas se desliza o se toca`() {
+        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 492.4f, 184f, 68f), listOf(Page.LIGHTS, 20f, 200f, 160f))) for (n in listOf(3, 1, 4, 0, 2)) {
+            cab.page = page as Page; l as Float; w as Float; y as Float
+            tap(l + (n + .5f) * w / 5, y); assertEquals(n, cab.wipers); assertEquals(listOf(33 + n), presses()); assertTrue(cab.lit(33 + n))
+            slide(l, w, y, 4, n, 4 - n) { assertEquals("se manda al soltar", n, cab.wipers); assertEquals(emptyList<Int>(), presses()) }
+            assertEquals(4 - n, cab.wipers); assertEquals(page, cab.page); assertEquals("un solo toque", listOf(37 - n), presses())
+        }
+        cab.page = Page.LIGHTS; cab.setWipers(2); presses(); tap(70f, 290f); assertEquals(1, cab.wipers); repeat(2) { tap(70f, 290f) }; assertEquals(0, cab.wipers); repeat(5) { tap(172f, 290f) }; assertEquals(0, cab.wipers)
+    }
+    @Test fun `el freno de motor se desliza`() {
+        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 700f, 194f, 215f), listOf(Page.BRAKES, 20f, 200f, 302f))) {
+            cab.page = page as Page; l as Float; w as Float; y as Float
+            slide(l, w, y, 3, 0, 3); assertEquals(3, cab.jake); assertEquals(listOf(26, 26, 26), presses())
+            slide(l, w, y, 3, 3, 1); assertEquals(1, cab.jake); assertEquals(listOf(27, 27), presses()); tap(l + w / 8, y); assertEquals(0, cab.jake); assertEquals(listOf(27), presses()); assertEquals(page, cab.page)
+        }
+        down(720f, 215f); move(880f, 215f); touch(MotionEvent.ACTION_CANCEL, 880f, 215f); assertEquals("cancelado no cambia", 0, cab.jake); assertTrue(v.sliding.isEmpty())
+    }
+    @Test fun `la perilla de luces gira entre sus cuatro estados`() {
         cab.page = Page.LIGHTS
-        for (b in listOf(44, 43, 42)) { val (x, y) = center(Page.LIGHTS, b); tap(x, y); assertEquals(listOf(b), presses()); assertEquals(listOf(b), (42..44).filter(cab::lit)) }
-        tap(800f, 200f); assertEquals(listOf(39), presses()); assertTrue(cab.lit(39))
+        fun at(deg: Int) = Math.toRadians(deg.toDouble()).let { 366 + 86 * Math.sin(it).toFloat() to 182 - 88 * Math.cos(it).toFloat() }
+        fun go(deg: Int) = at(deg).let { (x, y) -> tap(x, y) }
+        go(-33); assertEquals(1, cab.beam); assertEquals(listOf(43), presses()); go(33); assertEquals(2, cab.beam); assertEquals(listOf(44), presses())
+        go(100); assertEquals(3, cab.beam); assertEquals(listOf(17), presses()); assertTrue(cab.lit(17)); shot("lights-altas"); go(100); assertEquals("ya estaban", emptyList<Int>(), presses())
+        go(-100); assertEquals(0, cab.beam); assertEquals("apaga las altas y luego todo", listOf(17, 42), presses()); assertFalse(cab.lit(17))
+        go(100); assertEquals("altas van sobre bajas", listOf(44, 17), presses())
+        for (want in listOf(0, 1, 2, 3)) { tap(366f, 182f); assertEquals("tocar el centro avanza", want, cab.beam) }; presses(200)
+        // Girar con el dedo alrededor.
+        at(100).let { (x, y) -> down(x, y) }; for (d in 90 downTo -100 step 10) at(d).let { (x, y) -> move(x, y) }; assertEquals(3, cab.beam); up(0f, 0f); assertEquals(0, cab.beam); assertEquals(Page.LIGHTS, cab.page); assertEquals(listOf(17, 42), presses())
+        // En la principal, LUCES avanza de uno en uno con el botón 16.
+        cab.page = Page.MAIN; for (want in listOf(1, 2, 0)) { center(Page.MAIN, 16).let { (x, y) -> tap(x, y) }; assertEquals(want, cab.beam); assertEquals(listOf(16), presses()) }
+        v.buttons = 32; cab.page = Page.LIGHTS; go(33); assertEquals(0, cab.beam); assertTrue("128" in v.notice)
+    }
+    @Test fun `estrobos y camaras recuerdan lo ultimo`() {
+        cab.page = Page.LIGHTS; tap(800f, 200f); assertEquals(listOf(39), presses()); assertTrue(cab.lit(39))
         cab.page = Page.MAIN; center(Page.MAIN, 39).let { (x, y) -> tap(x, y) }; assertEquals(listOf(39), presses()); assertFalse(cab.lit(39))
         center(Page.MAIN, 16).let { (x, y) -> tap(x, y) }; presses(); assertEquals(1, cab.lights); assertTrue(cab.lit(16))
         cab.page = Page.VIEWS; for (b in listOf(84, 91)) { center(Page.VIEWS, b).let { (x, y) -> tap(x, y) }; presses(); assertEquals(listOf(b), (84..91).filter(cab::lit)) }
@@ -122,7 +148,7 @@ class DashTest {
         center(Page.CAB, 64).let { (x, y) -> down(x, y); assertEquals(listOf(64), pressed(cab.frame(16))); up(x, y) }
         center(Page.CAB, 65).let { (x, y) -> tap(x, y) }; center(Page.CAB, 77).let { (x, y) -> tap(x, y) }
         assertEquals(emptyList<Int>(), presses()); assertTrue(v.notice, "128" in v.notice)
-        v.buttons = 32; cab.page = Page.MAIN; tap(650f, 128f); assertEquals(0, cab.wipers); assertEquals(emptyList<Int>(), presses())
-        v.buttons = 0; tap(650f, 128f); assertEquals("sin saberlo, todo sirve", listOf(37), presses().ifEmpty { listOf(-1) }.map { if (it in 33..37) 37 else it })
+        v.buttons = 32; cab.page = Page.MAIN; tap(650f, 68f); assertEquals(0, cab.wipers); assertEquals(emptyList<Int>(), presses())
+        v.buttons = 0; tap(655f, 68f); assertEquals("sin saberlo, todo sirve", listOf(37), presses())
     }
 }

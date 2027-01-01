@@ -21,7 +21,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.6. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo de la 1.6 (botones 33 a 104, páginas del tablero, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.7. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -149,10 +149,10 @@ La ventana de la PC dibuja la misma placa y la misma página del tablero, con el
 
 ## Retardador
 
-Si la caja lleva retardador, su placa muestra una barra por nivel y los botones + y −.
+Si la caja lleva retardador, su placa muestra un deslizador pequeño, el nivel y los botones + y −.
 
-- **Tocar una barra** pone ese nivel directo. **+ y −** mueven un nivel.
-- El mismo nivel aparece en el tablero, en *FRENOS Y EJES*, y lo mueven RETARDER − y +.
+- **Desliza o toca un número:** el nivel se manda al soltar el dedo. **+ y −** mueven un nivel.
+- El mismo nivel aparece en el tablero, en *PRINCIPAL* y en *FRENOS Y EJES*, y también lo mueven RETARDER − y +.
 - Los niveles 0 a 5 usan los botones 45 a 50. En las Allison de 6 o 10 niveles, del 6 en adelante la app manda el 5 y luego pulsos del botón 25.
 - Al cambiar de caja vuelve a 0.
 - **Si depende de la versión, la app lo pregunta** al elegir la caja (*¿Tu caja lleva retardador?*) y lo recuerda para esa caja. Para cambiarlo, vuelve a elegirla.
@@ -174,7 +174,7 @@ Si la caja lleva retardador, su placa muestra una barra por nivel y los botones 
 | Volvo I-Shift 12 y 14 | Se pregunta: no o 4 |
 | Scania Opticruise 12 y 14 | Se pregunta: no o 5 |
 | Raiden DynamicPerform 12 y 16 | Se pregunta: no o 3 |
-| Las demás | No llevan: la placa no muestra barras |
+| Las demás | No llevan: la placa no muestra deslizador |
 
 En ATS, asigna también los botones 24 (retardador −) y 25 (retardador +).
 
@@ -188,13 +188,15 @@ Las pestañas de abajo cambian de página; también puedes deslizar el dedo.
 | ![Frenos y ejes](docs/capturas/pagina-3-frenos-y-ejes.jpg) | ![Cabina](docs/capturas/pagina-4-cabina.jpg) |
 | ![Cámaras y radio](docs/capturas/pagina-5-camaras-y-radio.jpg) | ![Juego](docs/capturas/pagina-6-juego.jpg) |
 
+- **Deslizadores:** limpiaparabrisas, retardador y freno de motor. Arriba dicen el estado: APAGADO, NIVEL 1, NIVEL 2… Desliza o toca un número; se manda al soltar el dedo. Sobre ellos, mover el dedo no cambia de página.
+- **Perilla de luces,** en *LUCES Y CLIMA*: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Gírala, toca un estado o toca el centro para pasar al siguiente. Usa los botones 42, 43, 44 y 17; asígnalos en ATS. En *PRINCIPAL*, LUCES es una perilla chica que avanza un estado por toque con el botón 16, como la tecla de luces del juego.
 - **Limpiaparabrisas:** apagado y cuatro niveles. Algunos camiones pueden tener menos niveles.
 - **Luces de los botones:** el juego no avisa el estado: la luz de cada botón es lo último que se tocó en la app.
 - **Botones apagados:** si vJoy tiene menos de 128 botones, los que no alcanzan se ven apagados.
 
 # Instalación
 
-> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.6 no funciona con un programa anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
+> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.6 o más nueva no funciona con un programa de la 1.5 o anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -267,7 +269,7 @@ Estos son iguales en todas las cajas. **(M)** es *mantener*: el botón sigue pul
 | 14 | AIRE DEL REMOLQUE | Suministro de aire del remolque |
 | 15 | MOTOR | Encender y apagar el motor |
 | 16 | LUCES | Cambiar luces |
-| 17 | ALTAS | Luces altas |
+| 17 | ALTAS, y ALTAS en la perilla de luces | Luces altas |
 | 18 | EMERGENCIA | Intermitentes |
 | 19 | SIGUIENTE NIVEL, en LUCES Y CLIMA | Limpiaparabrisas: siguiente nivel |
 | 20 | ENGANCHE | Enganchar remolque (M) |
@@ -297,9 +299,9 @@ En una caja sin retardador, 24 y 25 se mantienen mientras los pisas.
 | 39 | Estrobos | `beacon` | PRINCIPAL |
 | 40 | Luz interior | `cabinlight` | LUCES Y CLIMA |
 | 41 | Cambio de luces (M) | `lighthorn` | LUCES Y CLIMA |
-| 42 | Luces apagadas | `lightoff` | LUCES Y CLIMA |
-| 43 | Luces de posición | `lightpark` | LUCES Y CLIMA |
-| 44 | Luces bajas | `lighton` | LUCES Y CLIMA |
+| 42 | Luces apagadas | `lightoff` | LUCES Y CLIMA (perilla) |
+| 43 | Luces de posición | `lightpark` | LUCES Y CLIMA (perilla) |
+| 44 | Luces bajas | `lighton` | LUCES Y CLIMA (perilla) |
 
 **Retardador y frenos**
 

@@ -24,8 +24,8 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     var retarder = 0; private set
     /** Cuántos niveles tiene el de esta caja; 0 si no lleva. */
     val maxRetarder get() = levels(choice)
-    private val retarderQueue = ArrayDeque<Int>()
-    private val retarderPulse = Pulses()
+    private val retarderLine = InLine()
+    private val lightLine = InLine()
     val lever = PushLever()
     val wheel = Wheel()
     val pulses = Pulses()
@@ -69,9 +69,9 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
         if (new.retarders.size > 1) levels[new.save()] = retarder
         val was = this.retarder
         choice = new; this.retarder = 0; reset()
-        retarderQueue.clear(); retarderPulse.clear()
+        retarderLine.clear()
         // El camión se queda sin retardador puesto: directo al 0 o, si vJoy no tiene ese botón, bajando.
-        if (was > 0) { if (buttons in 1 until RETARDER_0) repeat(was) { retarderQueue.add(Btn.RET_DOWN) } else retarderQueue.add(RETARDER_0) }
+        if (was > 0) { if (buttons in 1 until RETARDER_0) retarderLine.add(Btn.RET_DOWN, was) else retarderLine.add(RETARDER_0) }
         return null
     }
     fun levels(c: Choice) = levels[c.save()]?.takeIf { it in c.retarders } ?: c.retarders[0]
@@ -82,10 +82,10 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
      */
     fun setRetarder(level: Int) {
         val to = level.coerceIn(0, maxRetarder)
-        if (to <= DIRECT) { retarderQueue.clear(); retarderQueue.add(RETARDER_0 + to) }
+        if (to <= DIRECT) { retarderLine.drop(); retarderLine.add(RETARDER_0 + to) }
         else {
-            if (retarder < DIRECT) { retarderQueue.clear(); retarderQueue.add(RETARDER_0 + DIRECT); retarder = DIRECT }
-            repeat(kotlin.math.abs(to - retarder)) { retarderQueue.add(if (to > retarder) Btn.RET_UP else Btn.RET_DOWN) }
+            if (retarder < DIRECT) { retarderLine.drop(); retarderLine.add(RETARDER_0 + DIRECT); retarder = DIRECT }
+            retarderLine.add(if (to > retarder) Btn.RET_UP else Btn.RET_DOWN, kotlin.math.abs(to - retarder))
         }
         retarder = to
     }
@@ -93,7 +93,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     fun stepRetarder(up: Boolean) {
         val to = retarder + if (up) 1 else -1
         if (to !in 0..maxRetarder) return
-        retarderQueue.add(if (up) Btn.RET_UP else Btn.RET_DOWN); retarder = to
+        retarderLine.add(if (up) Btn.RET_UP else Btn.RET_DOWN); retarder = to
     }
 
     /** Pasa la caja actual de PALANCA a SECUENCIAL o al revés, con la misma regla. */
@@ -141,6 +141,15 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
 
     fun toggle(button: Int) { if (!on.remove(button)) on.add(button); pulses.press(button) }
     fun setWipers(level: Int) { wipers = level; pulses.press(Page.WIPER_OFF + level) }
+    /** Posición de la perilla de luces: 0 apagadas, 1 posición, 2 bajas y 3 altas. */
+    val beam get() = if (lights == 2 && Btn.HIGH in on) 3 else lights
+    /** Gira la perilla. Altas es un interruptor aparte en el juego: se prende sobre las bajas y se apaga al salir. */
+    fun setBeam(to: Int) {
+        if (to < 3 && on.remove(Btn.HIGH)) lightLine.add(Btn.HIGH)
+        if (to < 3 || lights != 2) lightLine.add(Page.LIGHTS_OFF + minOf(to, 2))
+        lights = minOf(to, 2)
+        if (to == 3 && on.add(Btn.HIGH)) lightLine.add(Btn.HIGH)
+    }
     /** Un toque a un botón del tablero que no se mantiene. */
     fun tap(c: Control) {
         when (c.button) {
@@ -148,7 +157,6 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
             Btn.WIPERS -> wipers = (wipers + 1) % (Page.WIPER_LEVELS + 1)
             Page.WIPER_BACK -> wipers = maxOf(wipers - 1, 0)
             Btn.LIGHTS -> lights = (lights + 1) % 3
-            in Page.LIGHTS_OFF..Page.LIGHTS_OFF + 2 -> lights = c.button - Page.LIGHTS_OFF
             in Page.CAMERAS -> camera = c.button
         }
         if (c.kind == Kind.SWITCH) toggle(c.button) else pulses.press(c.button)
@@ -179,12 +187,11 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     fun frame(ms: Int): ByteArray {
         wheel.tick(ms / 1000f)
         if (!shiftPulse.busy) shifts.removeFirstOrNull()?.let { shiftPulse.press(it) }
-        if (!retarderPulse.busy) retarderQueue.removeFirstOrNull()?.let { retarderPulse.press(it) }
-        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)).add(retarderPulse.tick(ms)))
+        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)).add(retarderLine.tick(ms)).add(lightLine.tick(ms)))
     }
 
     /** Último paquete antes de pausar. Un pulso a medias ya llegó a la PC: no se repite al volver. */
-    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish().add(shiftPulse.finish()).add(retarderPulse.finish())) }
+    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish().add(shiftPulse.finish()).add(retarderLine.finish()).add(lightLine.finish())) }
 
     private fun packet(pressed: Mask): ByteArray {
         if (choice.box.isH && !sequential) pressed.words[0] = pressed.words[0] or shifter.buttons()

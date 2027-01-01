@@ -82,7 +82,8 @@ class RetarderTest {
         tap(711f, 280f); assertEquals(4, c.retarder); tap(711f, 70f); assertEquals(5, c.retarder); assertEquals(listOf(24, 25), presses(c)); assertEquals("N", c.gear)
         // El tablero comparte el nivel, en la principal y en FRENOS Y EJES.
         v.screen = CabinView.Screen.DASH; c.page = Page.MAIN; Page.MAIN.place(2, 2).let { tap(it[0] + 40, it[1] + 50) }; assertEquals(4, c.retarder); assertEquals(listOf(24), presses(c))
-        c.page = Page.BRAKES; tap(187f, 75f); assertEquals(5, c.retarder); tap(60f, 150f); assertEquals(0, c.retarder); tap(170f, 220f); assertEquals(3, c.retarder); assertEquals(48, presses(c).last())
+        tap(492.4f + 184 * 2.5f / 6, 185f); assertEquals(2, c.retarder); assertEquals(listOf(47), presses(c)); shot("main-retardador"); tap(492.4f + 184 * 4.5f / 6, 185f); presses(c)
+        c.page = Page.BRAKES; tap(187f, 200f); assertEquals(5, c.retarder); tap(36f, 124f); assertEquals(0, c.retarder); tap(137f, 124f); assertEquals(3, c.retarder); assertEquals(48, presses(c).last())
         shot("brakes-retardador"); size(1280, 720); shot("angosto-brakes-retardador")
     }
     @Test fun `con seis y diez niveles se acierta a cada barra`() {
@@ -90,7 +91,7 @@ class RetarderTest {
             val ch = Choice(Box.AUTOMATIC, m); val max = m.retarders.max(); val c = Cab(ch, versions = mapOf(ch.save() to max)); show(c)
             for (n in 0..max) { tap(414 + (n + .5f) * 321 / (max + 1), 365f); assertEquals(n, c.retarder) }; assertEquals("N", c.gear)
             v.screen = CabinView.Screen.DASH; c.page = Page.BRAKES; presses(c)
-            val cols = 3; for (n in 0..max) { tap(50f + n % cols * 66, 145f + n / cols * (228f / ((max + cols) / cols))); assertEquals(n, c.retarder) }; c.setRetarder(6); shot("brakes-$max")
+            for (n in 0..max) { tap(20 + (n + .5f) * 200 / (max + 1), 124f); assertEquals(n, c.retarder) }; c.setRetarder(6); shot("brakes-$max")
         }
     }
     @Test fun `sin retardador no hay barras y el tablero sigue mandando 24 y 25 mantenidos`() {

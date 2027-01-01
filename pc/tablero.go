@@ -33,7 +33,12 @@ func (s *scene) dash(v Look) {
 	}
 	if n == pageLights {
 		s.metal(12, 7, 228, 351)
-		s.wiperKnob(v, 120, 137)
+		s.metal(236, 7, 496, 351)
+		s.tinted("ic_limpia.png", 101, 21, 38, 38, pick(v.wipers() > 0, amber, cream))
+		s.text("LIMPIAPARABRISAS", 120, 76, 20, cream, s.narrow, center)
+		s.state(v, 120, 113, 34, v.wipers(), v.missing(33), center)
+		s.slide(20, 200, 160, v.wipers(), 4, v.missing(33))
+		s.beam(v)
 		s.strobes(v, 714, 7, 189, 344)
 		s.rocker(v, control{38, "BAJAR\nUN NIVEL", "rm", tap}, 20, 241, 98, 102)
 		s.rocker(v, control{19, "SIGUIENTE\nNIVEL", "limpia", tap}, 122, 241, 98, 102)
@@ -41,9 +46,12 @@ func (s *scene) dash(v Look) {
 	for r, row := range p.rows {
 		for i, k := range row {
 			x, y, w, h := p.place(n, r, i)
-			if k.button == 39 {
+			switch {
+			case k.button == 39:
 				s.strobes(v, x, y, w, h)
-			} else {
+			case k.button == 16 && v.Full:
+				s.lights(v, x, y, w, h)
+			default:
 				s.rocker(v, k, x, y, w, h)
 			}
 		}
@@ -112,36 +120,77 @@ func (s *scene) strobes(v Look, x, y, w, h float64) {
 	s.text("ESTROBOS", x+w/2, y+h*at, letter, col, s.narrow, center)
 }
 
-// wiperKnob es la perilla del limpiaparabrisas, con el nivel que se tocó por última vez.
-func (s *scene) wiperKnob(v Look, x, y float64) {
-	s.tinted("ic_limpia.png", x-13, y-117, 26, 26, pick(v.lit(19), amber, cream))
-	s.text("LIMPIAPARABRISAS", x, y+89, 17, cream, s.narrow, center)
-	angle := func(i int) float64 { return (-116 + float64(i)*58) * math.Pi / 180 }
-	level := 0
-	for i := range 5 {
-		sin, cos := math.Sincos(angle(i))
-		px, py := x+sin*68, y+4-cos*66
-		off := v.missing(33 + i)
-		on := v.lit(33+i) && !off
-		if v.lit(33 + i) {
-			level = i
+// wipers es el nivel del limpiaparabrisas, lo último que se tocó.
+func (v Look) wipers() int { return v.stays(33, 4) }
+
+// lights es la luz puesta: 0 apagadas, 1 posición, 2 bajas.
+func (v Look) lights() int { return v.stays(42, 2) }
+
+func (v Look) stays(first, n int) int {
+	for i := n; i > 0; i-- {
+		if v.On.has(first + i) {
+			return i
 		}
-		s.box(px-24, py-21.5, px+24, py+21.5, 10, pick(on, amber, 0xFF2B2C2F))
-		s.frame(px-24, py-21.5, px+24, py+21.5, 10, 1.5, pick(off, grey, pick(on, amber, chrome)))
-		name, size := fmt.Sprint(i), 24.
-		if i == 0 {
-			name, size = "OFF", 18
-		}
-		s.text(name, px, py, size, pick(off, grey, pick(on, ink, cream)), s.narrow, center)
 	}
-	s.shadow(x, y+8, 46)
-	s.disc(x, y+4, 35, 0xFFD5D7D9)
-	s.pic("knob.webp", x-33, y-29, 66, 66)
-	sin, cos := math.Sincos(angle(level))
-	at := func(side, up float64) (float64, float64) { return x + side*cos + up*sin, y + 4 + side*sin - up*cos }
+	return 0
+}
+
+// slide es un deslizador de 0 a n, con los números debajo; y es el centro del carril.
+func (s *scene) slide(l, w, y float64, at, n int, off bool) {
+	cell := w / float64(n+1)
+	x, from, to := l+(float64(at)+.5)*cell, l+cell/2, l+w-cell/2
+	s.box(from-7, y-5, to+7, y+5, 5, 0xFF000000)
+	s.frame(from-7, y-5, to+7, y+5, 5, 1.2, chrome)
+	if !off && at > 0 {
+		s.box(from-5, y-3, x, y+3, 3, amber)
+	}
+	for i := range n + 1 {
+		m, on, name := from+float64(i)*cell, i == at && !off, fmt.Sprint(i)
+		if i == 0 && cell > 34 {
+			name = "OFF"
+		}
+		s.box(m-1, y+9, m+1, y+15, 1, pick(on, amber, chrome))
+		size := 18.
+		if on {
+			size = 21
+		}
+		s.text(name, m, y+27, min(size, cell*.95), pick(off, grey, pick(on, amber, cream)), s.narrow, center)
+	}
+	k := min(13, cell*.55)
+	s.box(x-k, y-13, x+k, y+18, 6, 0xA0000000)
+	s.box(x-k, y-16, x+k, y+15, 6, pick(off, grey, 0xFFD5D7D9))
+	s.box(x-k+2, y-14, x+k-2, y+13, 5, 0xFF3A3B3F)
+	s.box(x-1.5, y-10, x+1.5, y+9, 1.5, pick(off, grey, amber))
+}
+
+// state escribe APAGADO o el nivel. Una app vieja no manda en cuál está.
+func (s *scene) state(v Look, x, y, size float64, n int, off bool, a align) {
+	if !v.Full {
+		return
+	}
+	name := "APAGADO"
+	if n > 0 {
+		name = fmt.Sprint("NIVEL ", n)
+	}
+	s.text(name, x, y, size, pick(off, grey, pick(n > 0, amber, dim)), s.narrow, a)
+}
+
+// head es el nombre a la izquierda y el estado a la derecha, arriba de un deslizador chico.
+func (s *scene) head(v Look, name string, l, r, y float64, n int, off bool) {
+	s.text(name, l, y, 16, cream, s.narrow, left)
+	s.state(v, r, y, 16, n, off, right)
+}
+
+// knobAt es una perilla que gira hasta deg.
+func (s *scene) knobAt(x, y, r, deg float64) {
+	s.shadow(x, y+4, r*1.35)
+	s.disc(x, y, r, 0xFFD5D7D9)
+	s.pic("knob.webp", x-r*.94, y-r*.94, r*1.88, r*1.88)
+	sin, cos := math.Sincos(deg * math.Pi / 180)
 	p := new(path)
-	for i, q := range [4][2]float64{{-2.5, 10}, {2.5, 10}, {2.5, 29}, {-2.5, 29}} {
-		if px, py := at(q[0], q[1]); i == 0 {
+	for i, q := range [4][2]float64{{-.07, .3}, {.07, .3}, {.07, .85}, {-.07, .85}} {
+		px, py := x+r*(q[0]*cos+q[1]*sin), y+r*(q[0]*sin-q[1]*cos)
+		if i == 0 {
 			p.move(px, py)
 		} else {
 			p.line(px, py)
@@ -150,37 +199,84 @@ func (s *scene) wiperKnob(v Look, x, y float64) {
 	s.fill(p, solid(amber))
 }
 
-// retarderPanel es el retardador en FRENOS Y EJES, con el mismo nivel que la placa.
-func (s *scene) retarderPanel(v Look) {
-	s.metal(12, 7, 228, 351)
-	s.text("RETARDADOR", 120, 27, 20, cream, s.narrow, center)
-	s.key(22, 44, 62, 62, "−", 44, v.Lit.has(24))
-	s.key(156, 44, 62, 62, "+", 44, v.Lit.has(25))
-	n := int(v.MaxRet)
-	if n == 0 {
-		if v.Full {
-			s.text("La caja elegida no", 120, 150, 20, cream, s.narrow, center)
-			s.text("lleva retardador.", 120, 176, 20, cream, s.narrow, center)
+var beams = [4]string{"OFF", "POSICIÓN", "BAJAS", "ALTAS"}
+
+// beam es la perilla de luces de LUCES Y CLIMA.
+func (s *scene) beam(v Look) {
+	const x, y = 366., 182.
+	angles := [4]float64{-100, -33, 33, 100}
+	off, now := v.missing(42), v.lights()
+	if now == 2 && v.On.has(17) {
+		now = 3
+	}
+	s.tinted(map[bool]string{true: "ic_altas.png", false: "ic_luces.png"}[now == 3], x-15, 17, 30, 30, pick(now > 0 && !off, amber, cream))
+	s.text("LUCES", x, 60, 20, cream, s.narrow, center)
+	for i, name := range beams {
+		sin, cos := math.Sincos(angles[i] * math.Pi / 180)
+		px, py, on := x+sin*86, y-cos*88, i == now && !off && v.Full
+		s.box(px-36, py-19, px+36, py+19, 9, pick(on, amber, 0xFF2B2C2F))
+		s.frame(px-36, py-19, px+36, py+19, 9, 1.5, pick(off, grey, pick(on, amber, chrome)))
+		s.text(name, px, py, 18, pick(off, grey, pick(on, ink, cream)), s.narrow, center)
+	}
+	s.knobAt(x, y, 44, angles[now])
+	if v.Full {
+		name := beams[now]
+		if now == 0 {
+			name = "APAGADAS"
 		}
-		return
+		s.text(name, x, 304, 32, pick(off, grey, pick(now > 0, amber, dim)), s.narrow, center)
 	}
-	s.text(fmt.Sprint(v.Retarder), 120, 70, 58, pick(n > 0 && v.Retarder > 0, amber, cream), s.narrow, center)
-	s.text(fmt.Sprint("DE ", n), 120, 104, 15, dim, s.narrow, center)
-	cols := 2
-	if n > 5 {
-		cols = 3
+}
+
+// lights es el LUCES de la principal: una perilla chica con su estado.
+func (s *scene) lights(v Look, x, y, w, h float64) {
+	s.box(x+1, y+5, x+w-1, y+h+5, 14, 0x90000000)
+	s.wide(map[bool]string{true: "rocker_on.webp", false: "rocker_off.webp"}[v.lit(16)], x, y, w, h)
+	now := v.lights()
+	s.knobAt(x+w/2, y+h*.4, 19, -60+float64(now)*60)
+	name := beams[now]
+	if now == 0 {
+		name = "APAGADAS"
 	}
-	w, h := 200/float64(cols), 228/float64((n+cols)/cols)
-	for i := range n + 1 {
-		s.bar(v, 22+float64(i%cols)*w, 120+float64(i/cols)*h, w-5, h-6, i)
+	s.text("LUCES", x+w/2, y+h*.67, 15.5, cream, s.narrow, center)
+	s.text(name, x+w/2, y+h*.83, 15.5, pick(now > 0, amber, dim), s.narrow, center)
+}
+
+// retarderPanel es el retardador en FRENOS Y EJES, con el mismo nivel que la placa, y el freno de motor.
+func (s *scene) retarderPanel(v Look) {
+	s.metal(12, 7, 228, 237)
+	s.metal(12, 245, 228, 351)
+	s.text("RETARDADOR", 120, 27, 20, cream, s.narrow, center)
+	s.key(22, 178, 94, 48, "−", 40, v.Lit.has(24))
+	s.key(124, 178, 94, 48, "+", 40, v.Lit.has(25))
+	if n := int(v.MaxRet); n > 0 {
+		s.state(v, 120, 61, 34, int(v.Retarder), false, center)
+		s.text(fmt.Sprint("DE ", n), 120, 89, 15, dim, s.narrow, center)
+		s.slide(20, 200, 124, int(v.Retarder), n, v.missing(45))
+	} else if v.Full {
+		s.text("La caja elegida no", 120, 75, 20, cream, s.narrow, center)
+		s.text("lleva retardador.", 120, 102, 20, cream, s.narrow, center)
 	}
+	s.head(v, "FRENO DE MOTOR", 24, 216, 269, int(v.EngineBrake), false)
+	s.slide(20, 200, 302, int(v.EngineBrake), 3, false)
 }
 
 func (s *scene) mainPage(v Look) {
 	s.valve(v, 3, "FRENO DE PARQUEO", "park.webp", 13)
 	s.valve(v, 179, "AIRE DEL REMOLQUE", "trail.webp", 14)
-	s.metal(488.8, 7, 680, 234)
-	s.wiperKnob(v, 584.4, 131)
+	s.metal(488.8, 7, 680, 117)
+	s.metal(488.8, 124, 680, 234)
+	s.head(v, "LIMPIAPARABRISAS", 499, 670, 30, v.wipers(), v.missing(33))
+	s.slide(492.4, 184, 68, v.wipers(), 4, v.missing(33))
+	if v.MaxRet > 0 {
+		s.head(v, "RETARDADOR", 499, 670, 147, int(v.Retarder), false)
+		s.slide(492.4, 184, 185, int(v.Retarder), int(v.MaxRet), v.missing(45))
+	} else {
+		s.text("RETARDADOR", 584.4, 161, 16, cream, s.narrow, center)
+		if v.Full {
+			s.text("LA CAJA NO LLEVA", 584.4, 190, 18, dim, s.narrow, center)
+		}
+	}
 	s.shadow(762, 90, 68)
 	s.pic(map[bool]string{true: "motor_on.webp", false: "motor_off.webp"}[v.lit(15)], 704, 27, 116, 116)
 	s.text("MOTOR", 762, 85, 20, white, s.narrow, center)
@@ -192,11 +288,9 @@ func (s *scene) mainPage(v Look) {
 	default:
 		s.text("APAGADO", 861, 85, 17, cream, s.narrow, center)
 	}
-	s.text("FRENO DE MOTOR", 702, 186, 16, cream, s.narrow, left)
+	s.head(v, "FRENO DE MOTOR", 702, 892, 184, int(v.EngineBrake), false)
 	if v.Full {
-		for i, name := range [4]string{"OFF", "1", "2", "3"} {
-			s.key(702+float64(i)*49, 200, 43, 44, name, 20, int(v.EngineBrake) == i)
-		}
+		s.slide(700, 194, 215, int(v.EngineBrake), 3, false)
 	} else {
 		s.key(702, 200, 92, 44, "−", 26, v.lit(27))
 		s.key(800, 200, 92, 44, "+", 26, v.lit(26))

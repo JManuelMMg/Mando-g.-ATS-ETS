@@ -150,25 +150,44 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         if (levels > 0) { c.restore(); drawRetarder(c, levels) }
     }
 
-    /** Retardador en la placa: + y − al lado, y abajo una barra por nivel, con el actual encendido. */
+    /** Retardador en la placa: + y − al lado, y abajo el deslizador de niveles. */
     private fun drawRetarder(c: Canvas, levels: Int) {
         for (up in listOf(true, false)) {
             val top = if (up) 25f else 237f; val on = cab.lit(if (up) Btn.RET_UP else Btn.RET_DOWN) && (if (up) "ret+" else "ret-") in busy
             key(c, 690f, top, 42f, "", on, 92f); text(c, if (up) "+" else "−", 711f, top + 46, 44f, if (on) INK else CREAM)
         }
         text(c, "RETAR-", 711f, 136f, 14f, CREAM); text(c, "DADOR", 711f, 150f, 14f, CREAM)
-        text(c, "${cab.retarder}", 711f, 190f, 58f, if (cab.retarder > 0) AMBER else CREAM); text(c, "DE $levels", 711f, 222f, 14f, DIM)
-        val w = BARS / (levels + 1)
-        for (i in 0..levels) bar(c, 414 + i * w, 339f, w - 4, 50f, i, levels)
+        val now = sliding["retardador"] ?: cab.retarder; text(c, if (now == 0) "OFF" else "$now", 711f, 190f, if (now == 0) 28f else 58f, if (now > 0) AMBER else CREAM); text(c, "DE $levels", 711f, 222f, 14f, DIM)
+        slide(c, "retardador", 412f, BARS + 4, 355f, cab.retarder, levels, missing(Cab.RETARDER_0))
     }
-    /** Una barra de nivel: más alta cuanto más frena. */
-    internal fun bar(c: Canvas, l: Float, top: Float, w: Float, h: Float, i: Int, levels: Int) {
-        val on = i == cab.retarder; val off = missing(Cab.RETARDER_0 + minOf(i, Cab.DIRECT)); val r = minOf(6f, w / 4)
-        box(c, l, top, l + w, top + h, r, 0xFF1F2023.toInt())
-        box(c, l, top + h * .5f * (1 - i.toFloat() / levels), l + w, top + h, r, if (on) AMBER else if (off) 0xFF2B2C2F.toInt() else if (i in 1 until cab.retarder) 0xFF7A5418.toInt() else 0xFF45474C.toInt())
-        frame(c, l, top, l + w, top + h, r, if (on) 2.5f else 1.2f, if (on) AMBER else CHROME)
-        text(c, "$i", l + w / 2, top + h * .74f, minOf(24f, h * .44f, if (i > 9) w * .62f else w), if (on) INK else if (off) Dash.OFF else Color.WHITE, plateFont)
+    /** Niveles donde están ahora los dedos; se mandan al soltar. */
+    internal val sliding = HashMap<String, Int>()
+
+    /** Deslizador de 0 a [n], con los números debajo. [y] es el centro del carril. */
+    internal fun slide(c: Canvas, name: String, l: Float, w: Float, y: Float, level: Int, n: Int, off: Boolean) {
+        val at = sliding[name] ?: level; val cell = w / (n + 1); val x = l + (at + .5f) * cell; val from = l + cell / 2; val to = l + w - cell / 2
+        box(c, from - 7, y - 5, to + 7, y + 5, 5f, Color.BLACK); frame(c, from - 7, y - 5, to + 7, y + 5, 5f, 1.2f, CHROME)
+        if (!off && at > 0) box(c, from - 5, y - 3, x, y + 3, 3f, AMBER)
+        for (i in 0..n) {
+            val m = from + i * cell; val on = i == at && !off
+            box(c, m - 1, y + 9, m + 1, y + 15, 1f, if (on) AMBER else CHROME)
+            text(c, if (i == 0 && cell > 34) "OFF" else "$i", m, y + 27, minOf(if (on) 21f else 18f, cell * .95f), if (off) Dash.OFF else if (on) AMBER else CREAM)
+        }
+        val k = minOf(13f, cell * .55f)
+        box(c, x - k, y - 13, x + k, y + 18, 6f, 0xA0000000.toInt()); box(c, x - k, y - 16, x + k, y + 15, 6f, if (off) Dash.OFF else 0xFFD5D7D9.toInt())
+        box(c, x - k + 2, y - 14, x + k - 2, y + 13, 5f, 0xFF3A3B3F.toInt()); box(c, x - 1.5f, y - 10, x + 1.5f, y + 9, 1.5f, if (off) Dash.OFF else AMBER)
     }
+    /** El dedo lleva el deslizador a un nivel y lo manda al soltarlo; tocar un número hace lo mismo. [button] dice cuál usa cada nivel. */
+    internal fun grabSlide(name: String, l: Float, w: Float, n: Int, x0: Float, button: (Int) -> Int, set: (Int) -> Unit): Grip? {
+        if (missing(button(0))) { lacks(button(0)); return null }
+        return own(name) {
+            val mv = { x: Float, _: Float -> val i = ((x - l) / w * (n + 1)).toInt().coerceIn(0, n); if (sliding.put(name, i) != i) tick() }
+            mv(x0, 0f)
+            Grip(mv, { sliding.remove(name) }) { val i = sliding.remove(name)!!; if (missing(button(i))) lacks(button(i)) else set(i) }
+        }
+    }
+    internal fun lacks(b: Int) = say("vJoy no tiene el botón $b: pon 128")
+    internal fun grabRetarder(l: Float, w: Float, x: Float) = grabSlide("retardador", l, w, cab.maxRetarder, x, { Cab.RETARDER_0 + minOf(it, Cab.DIRECT) }, cab::setRetarder)
 
     private fun drawPedal(c: Canvas, x: Float, name: String, v: Float, gas: Boolean) {
         text(c, name, x + 34, 30f, 15f, CREAM); text(c, "${(v * 100).toInt()}%", x + 34, 48f, 18f, AMBER)
@@ -781,15 +800,9 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     /** Un nivel más o menos. */
     internal fun stepRetarder(up: Boolean): Grip? = own(if (up) "ret+" else "ret-") { tick(); cab.stepRetarder(up); Grip() }
-    internal fun pickRetarder(n: Int): Grip? {
-        val b = Cab.RETARDER_0 + minOf(n, Cab.DIRECT)
-        if (missing(b)) { say("vJoy no tiene el botón $b: pon 128"); return null }
-        return tap { cab.setRetarder(n) }
-    }
-
     private fun grabPlate(x: Float, y: Float): Grip? {
         if (cab.maxRetarder == 0) return grabLever(x, y)
-        if (y >= 336) return pickRetarder(((x - 412) / (BARS / (cab.maxRetarder + 1))).toInt().coerceIn(0, cab.maxRetarder))
+        if (y >= 336) return grabRetarder(412f, BARS + 4, x)
         if (x >= 687) return stepRetarder(y < 180)
         fun px(a: Float) = PLATE_X + (a - PLATE_X) / SMALL
         fun py(a: Float) = PLATE_Y + (a - PLATE_Y) / SMALL

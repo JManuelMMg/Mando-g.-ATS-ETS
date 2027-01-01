@@ -36,33 +36,20 @@ func (s *scene) gate(l, t, r, b, x, from, to float64) {
 // plateSmall es cuánto se achica la placa para dejar sitio al retardador.
 const plateSmall = .836
 
-// retarder son el − y el + junto a la placa, y abajo una barra por nivel.
+// retarder son el − y el + junto a la placa, y abajo el deslizador de niveles.
 func (s *scene) retarder(v Look) {
 	for i, name := range [2]string{"+", "−"} {
 		s.key(690, 25+float64(i)*212, 42, 92, name, 44, v.Lit.has(25-i))
 	}
 	s.text("RETAR-", 711, 136, 14, cream, s.narrow, center)
 	s.text("DADOR", 711, 150, 14, cream, s.narrow, center)
-	s.text(fmt.Sprint(v.Retarder), 711, 190, 58, pick(v.Retarder > 0, amber, cream), s.narrow, center)
+	if v.Retarder == 0 {
+		s.text("OFF", 711, 190, 28, cream, s.narrow, center)
+	} else {
+		s.text(fmt.Sprint(v.Retarder), 711, 190, 58, amber, s.narrow, center)
+	}
 	s.text(fmt.Sprint("DE ", v.MaxRet), 711, 222, 14, dim, s.narrow, center)
-	w := 321 / float64(v.MaxRet+1)
-	for i := range int(v.MaxRet) + 1 {
-		s.bar(v, 414+float64(i)*w, 339, w-4, 50, i)
-	}
-}
-
-// bar es la barra de un nivel: más alta cuanto más frena.
-func (s *scene) bar(v Look, l, t, w, h float64, i int) {
-	now, on, off, rad := int(v.Retarder), i == int(v.Retarder), v.missing(45+min(i, 5)), min(6, w/4)
-	s.box(l, t, l+w, t+h, rad, 0xFF1F2023)
-	s.box(l, t+h*.5*(1-float64(i)/float64(v.MaxRet)), l+w, t+h, rad,
-		pick(on, amber, pick(off, 0xFF2B2C2F, pick(i > 0 && i < now, 0xFF7A5418, 0xFF45474C))))
-	s.frame(l, t, l+w, t+h, rad, map[bool]float64{true: 2.5, false: 1.2}[on], pick(on, amber, chrome))
-	size := min(24, h*.44)
-	if i > 9 {
-		size = min(size, w*.62)
-	}
-	s.text(fmt.Sprint(i), l+w/2, t+h*.74, size, pick(on, ink, pick(off, grey, white)), s.plate, center)
+	s.slide(412, 325, 355, int(v.Retarder), int(v.MaxRet), v.missing(45))
 }
 
 // automatic es la automática con modelo: enseña sus marchas y reversas, y se ilumina R, N, D o M.

@@ -51,7 +51,12 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 - **Automática:** el modelo es opcional (0 = sin modelo). Sus marchas solo se enseñan; la marcha que viaja es R, N, D o M.
 - **Nivel del retardador:** `Cab.setRetarder` manda 45 a 50 para 0 a 5, y desde el 5 los pulsos del 25 que falten; para bajar hasta el 6 o más, pulsos del 24. Van en su propia fila, de uno en uno, aparte de la de los cambios. Al cambiar de caja manda el 45. Si vJoy no tiene el 45, baja con el 24.
 - **Versión:** si la tabla da varios niveles, el selector pregunta y lo guarda por caja (preferencia `retardadores`). El primer número de la lista es el de fábrica.
-- **Dibujo:** con retardador, la placa entera se achica a 0,836 desde su esquina y el − y el + van a su derecha; las barras, debajo.
+- **Dibujo:** con retardador, la placa entera se achica a 0,836 desde su esquina y el − y el + van a su derecha; el deslizador, debajo.
+
+## Deslizadores y perilla de luces (versión 1.7)
+- **Deslizadores:** `CabinView.slide` y `grabSlide` sirven para limpiaparabrisas, retardador y freno de motor, en la placa y en el tablero. El nivel sigue al dedo en pantalla y se manda una vez, al soltar; un gesto cancelado no manda nada. No pasan por el gesto de cambiar de página.
+- **Perilla de luces:** `Cab.setBeam`. OFF, POSICIÓN y BAJAS son directos (42 a 44). ALTAS es un interruptor en el juego (17): va después de las bajas y se apaga antes de salir. Van de a uno con `InLine`, igual que el retardador.
+- El protocolo no cambia.
 
 **Prueba cruzada:** `GearboxTest.kt` escribe `android/app/build/paquetes.bin` con un paquete por marcha de cada caja y modo. `PAQUETES=ruta go test ./...` comprueba que la PC los acepte todos.
 

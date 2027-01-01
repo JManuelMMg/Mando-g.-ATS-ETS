@@ -258,3 +258,15 @@ object Packet {
     }
     private fun putGear(b: ByteArray, at: Int, gear: String) { gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, at, 0, minOf(gear.length, GEAR)) }
 }
+
+/** Toques que van de a uno y en orden, para que el juego no reciba dos a la vez. */
+class InLine {
+    private val queue = ArrayDeque<Int>()
+    private val pulse = Pulses()
+    fun add(button: Int, times: Int = 1) { repeat(times) { queue.add(button) } }
+    /** Olvida lo que falta; el toque en marcha termina. */
+    fun drop() { queue.clear() }
+    fun clear() { queue.clear(); pulse.clear() }
+    fun tick(ms: Int): Mask { if (!pulse.busy) queue.removeFirstOrNull()?.let { pulse.press(it) }; return pulse.tick(ms) }
+    fun finish() = pulse.finish()
+}

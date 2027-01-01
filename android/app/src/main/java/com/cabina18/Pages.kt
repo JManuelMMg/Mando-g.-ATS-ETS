@@ -18,10 +18,10 @@ enum class Page(val title: String, vararg val rows: List<Control>) {
         listOf(Control(20, "ENGANCHE", R.drawable.ic_eng, HOLD), Control(21, "CÁMARA", R.drawable.ic_cam, HOLD), Control(22, "MAPA", R.drawable.ic_mapa, HOLD)),
         listOf(Control(23, "ACTIVAR", R.drawable.ic_act, HOLD), Control(10, "CORNETA", R.drawable.ic_aire, HOLD),
             Control(24, "RETARDER −", R.drawable.ic_rm, HOLD), Control(25, "RETARDER +", R.drawable.ic_rp, HOLD), Control(39, "ESTROBOS", R.drawable.ic_estrobo, SWITCH))),
-    LIGHTS("LUCES Y CLIMA",
-        listOf(Control(42, "LUCES OFF", R.drawable.ic_luzoff, TAP), Control(43, "POSICIÓN", R.drawable.ic_posicion, TAP), Control(44, "BAJAS", R.drawable.ic_luces, TAP)),
-        listOf(Control(17, "ALTAS", R.drawable.ic_altas, SWITCH), Control(41, "CAMBIO\nDE LUCES", R.drawable.ic_destello, HOLD)),
-        listOf(Control(18, "EMERGENCIA", R.drawable.ic_emer, SWITCH), Control(40, "LUZ INTERIOR", R.drawable.ic_interior, SWITCH))),
+    LIGHTS("LUCES Y CLIMA", // y la perilla de luces: 42, 43, 44 y 17
+        listOf(Control(41, "CAMBIO\nDE LUCES", R.drawable.ic_destello, HOLD)),
+        listOf(Control(18, "EMERGENCIA", R.drawable.ic_emer, SWITCH)),
+        listOf(Control(40, "LUZ INTERIOR", R.drawable.ic_interior, SWITCH))),
     BRAKES("FRENOS Y EJES",
         listOf(Control(51, "FRENO\nDE MOTOR", R.drawable.ic_motor, HOLD), Control(52, "FRENO MOTOR\nSÍ / NO", R.drawable.ic_retardo, SWITCH),
             Control(53, "FRENO DEL\nREMOLQUE", R.drawable.ic_remolque, HOLD), Control(54, "BLOQUEO\nDIFERENCIAL", R.drawable.ic_diferencial, SWITCH)),
@@ -52,13 +52,13 @@ enum class Page(val title: String, vararg val rows: List<Control>) {
     /** Dónde va el botón [i] de la fila [row]: izquierda, arriba, ancho y alto. */
     fun place(row: Int, i: Int): FloatArray {
         val n = rows[row].size
-        val l = when (this) { MAIN -> 190f; LIGHTS, BRAKES -> 236f; GAME -> if (row > 0) 190f else 12f; else -> 12f }
-        val w = when (this) { MAIN -> 498f / 5; LIGHTS -> 470f / n; BRAKES -> 675f / n; GAME -> if (row > 0) 539f / n else 899f / n; else -> 899f / n }
+        val l = when (this) { MAIN -> 190f; LIGHTS -> 504f; BRAKES -> 236f; GAME -> if (row > 0) 190f else 12f; else -> 12f }
+        val w = when (this) { MAIN -> 498f / 5; LIGHTS -> 202f; BRAKES -> 675f / n; GAME -> if (row > 0) 539f / n else 899f / n; else -> 899f / n }
         return floatArrayOf(l + i * w, 7f + row * 117 + if (this == GAME && row > 0) 6 else 0, w - 8, if (this == GAME) 108f else 110f)
     }
 
     companion object {
-        /** El teclado del limpiaparabrisas: apagado y cuatro niveles, del 33 al 37. */
+        /** El deslizador del limpiaparabrisas: apagado y cuatro niveles, del 33 al 37. */
         const val WIPER_OFF = 33; const val WIPER_LEVELS = 4; const val WIPER_BACK = 38
         const val STROBE = 39; const val LIGHTS_OFF = 42
         /** Cámaras: solo una queda encendida. */
