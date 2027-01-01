@@ -110,13 +110,16 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val m = cab.choice.model
         key(c, 92f, 350f, 68f, "", false, 47f)
         text(c, m?.brand ?: if (cab.choice.box.isH) "EATON" else "AUTO", 126f, 363f, if (m?.brand == "MAXITORQUE") 13f else 15f, CREAM)
-        // Interruptor de modo: encendido en SECUENCIAL.
-        key(c, 321f, 350f, 76f, "", cab.sequential, 47f)
-        text(c, "MODO", 359f, 363f, 15f, if (cab.sequential) INK else CREAM)
-        text(c, if (cab.sequential) "SECUENCIAL" else "PALANCA", 359f, 383f, if (cab.sequential) 15f else 18f, if (cab.sequential) INK else AMBER)
+        // Interruptor de modo: encendido en SECUENCIAL. Las Raiden lo llevan dentro de la placa.
+        if (!raiden) {
+            key(c, 321f, 350f, 76f, "", cab.sequential, 47f)
+            text(c, "MODO", 359f, 363f, 15f, if (cab.sequential) INK else CREAM)
+            text(c, if (cab.sequential) "SECUENCIAL" else "PALANCA", 359f, 383f, if (cab.sequential) 15f else 18f, if (cab.sequential) INK else AMBER)
+        }
         text(c, m?.number ?: if (cab.choice.box.isH) cab.choice.box.title.takeLast(2) else "R N D", 126f, 383f, 23f, AMBER)
         val box = cab.choice.box
         when {
+            raiden -> if (cab.sequential) drawRaidenSimple(c) else drawRaiden(c)
             box.isSequence -> if (cab.sequential) drawSimple(c) else drawGears(c)
             cab.sequential -> if (box.isH) drawSteps(c) else drawManual(c)
             box.isH -> drawPlate(c)
@@ -236,6 +239,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     // La PC dibuja estas mismas placas, con las mismas medidas, en pc/placas.go.
 
+    private val raiden get() = cab.choice.box == Box.SEQUENTIAL
+
     private fun knob(c: Canvas, x: Float, y: Float, r: Float, s: String = "", size: Float = 0f) {
         shadow(c, x, y + r * .18f, r * 1.28f)
         p.style = Paint.Style.FILL; p.color = 0xFFD5D7D9.toInt(); c.drawCircle(x, y, r, p)
@@ -286,7 +291,74 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         frame(c, l, top, l + w, top + h, 9f, if (hot) 3f else 2f, if (hot) AMBER else Color.WHITE)
     }
 
-    /** Raiden y Otras: todas las marchas a la vista, por grupos, con N, reversas y palanca. */
+    /** Casilla como las de la Eaton 18: blanca o negra con borde blanco, y ámbar si está puesta. */
+    private fun tile(c: Canvas, l: Float, top: Float, r: Float, b: Float, on: Boolean, light: Boolean) {
+        box(c, l, top, r, b, 8f, if (on) AMBER else if (light) Color.WHITE else INK); frame(c, l, top, r, b, 8f, 2f, Color.WHITE)
+    }
+    /** Palanca de la Raiden: el pomo y la línea blanca de la Eaton 18, entre SUBIR y BAJAR. */
+    private fun plateLever(c: Canvas, l: Float, r: Float, radius: Float, size: Float) {
+        val x = (l + r) / 2; val y = cab.lever.y
+        box(c, x - 1.5f, 60f, x + 1.5f, 300f, 0f, Color.WHITE)
+        val up = y <= -.5f; val down = y >= .5f
+        tile(c, l, 27f, r, 68f, up, true); triangle(c, x, 37f, -1, INK, 6f); text(c, "SUBIR", x, 55f, 18f, INK)
+        tile(c, l, 297f, r, 338f, down, false); val ink = if (down) INK else Color.WHITE
+        text(c, "BAJAR", x, 310f, 18f, ink); triangle(c, x, 328f, 1, ink, 6f)
+        knob(c, x, 182f + y * 58, radius, cab.gear, size)
+    }
+    private fun plateNeutral(c: Canvas, l: Float, top: Float, r: Float, b: Float, size: Float, hint: String) {
+        tile(c, l, top, r, b, "neutral" in busy || cab.gear == "N", true)
+        text(c, "N", (l + r) / 2, (top + b) / 2 - 8, size, INK, plateFont); text(c, hint, (l + r) / 2, b - 12, 15f, INK)
+    }
+
+    /** Raiden: cada grupo en una fila, con las casillas, la línea y el pomo de la Eaton 18. */
+    private fun drawRaiden(c: Canvas) {
+        val m = cab.choice.model!!
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        text(c, m.brand, 417f, 39f, 21f, Color.WHITE, align = Paint.Align.LEFT)
+        text(c, "${m.number} VELOCIDADES", 417f, 63f, 21f, AMBER, align = Paint.Align.LEFT)
+        text(c, cab.gear, 606f, 50f, 60f, AMBER)
+        box(c, 417f, 80f, 650f, 81f, 0f, 0xFF55575B.toInt())
+        val cell = 199f / m.groups.maxOf { it.second }; var at = 0
+        val size = minOf(30f, (cell - 5) / (m.forward.maxOf { it.length } * .46f))
+        m.groups.forEachIndexed { i, (title, count) ->
+            val gears = m.forward.subList(at, at + count); at += count
+            val y = 95f + i * 59; val hot = cab.gear in gears
+            box(c, 451f + count * cell, y + 25.5f, 693f, y + 28.5f, 0f, Color.WHITE)
+            text(c, title, 413f, y + 27, 14f, if (hot) AMBER else CREAM, align = Paint.Align.LEFT)
+            gears.forEachIndexed { k, g ->
+                val x = 453 + k * cell; val on = g == cab.gear
+                tile(c, x, y, x + cell - 2, y + 54, on, hot)
+                text(c, g, x + cell / 2 - 1, y + 27, size, if (on || hot) INK else Color.WHITE)
+            }
+        }
+        // La que entra primero al bajar desde N queda junto a la N.
+        val w = (118f - (m.reverse.size - 1) * 6) / m.reverse.size
+        m.reverse.reversed().forEachIndexed { i, g ->
+            val x = 415 + i * (w + 6); val on = g == cab.gear
+            tile(c, x, 272f, x + w, 338f, on, false); text(c, g, x + w / 2, 305f, 30f, if (on) INK else Color.WHITE, plateFont)
+        }
+        plateNeutral(c, 539f, 272f, 650f, 338f, 40f, "MANTÉN")
+        plateLever(c, 658f, 730f, 36f, 21f)
+        modeBar(c)
+    }
+    /** Raiden en SECUENCIAL: número, N y palanca más grandes. */
+    private fun drawRaidenSimple(c: Canvas) {
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        frame(c, 415f, 27f, 590f, 182f, 12f, 2f, Color.WHITE)
+        text(c, cab.choice.model!!.id, 502.5f, 43f, 18f, Color.WHITE); text(c, cab.gear, 502.5f, 114f, 112f, AMBER)
+        plateNeutral(c, 415f, 192f, 590f, 338f, 80f, "MANTÉN: EMPAREJAR")
+        plateLever(c, 600f, 730f, 52f, 30f)
+        modeBar(c)
+    }
+    /** PALANCA | SECUENCIAL: encendido el que está en uso. */
+    private fun modeBar(c: Canvas) {
+        for ((i, name) in listOf("PALANCA", "SECUENCIAL").withIndex()) {
+            val on = cab.sequential == (i == 1); val x = 415f + i * 159.5f
+            tile(c, x, 347f, x + 155.5f, 385f, on, false); text(c, name, x + 77.75f, 366f, 20f, if (on) INK else Color.WHITE)
+        }
+    }
+
+    /** Otras: todas las marchas a la vista, por grupos, con N, reversas y palanca. */
     private fun drawGears(c: Canvas) {
         val m = cab.choice.model!!
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
@@ -311,7 +383,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         pusher(c, 585f, 130f, 730f, 386f, 256f, 40f, 44f)
     }
 
-    /** Raiden y Otras en SECUENCIAL: solo número, N y palanca, más grandes. */
+    /** Otras en SECUENCIAL: solo número, N y palanca, más grandes. */
     private fun drawSimple(c: Canvas) {
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
         number(c, 415f, 27f, 590f, 196f, cab.choice.model!!.id, 116f)
@@ -560,16 +632,17 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** Subir y bajar. Tocar una marcha de la placa no hace nada: el juego cambia de una en una. */
     private fun grabStepped(x: Float, y: Float): Grip? {
         val simple = cab.sequential && cab.choice.box.isSequence
-        val cy = if (simple) 206f else 256f; val travel = if (simple) 74f else 40f
+        val cy = if (raiden) 182f else if (simple) 206f else 256f; val travel = if (raiden) 58f else if (simple) 74f else 40f
         return when {
-            if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
+            raiden && y >= 342 -> if ((x >= 572) != cab.sequential) tap(::toggleMode) else null
+            if (raiden && !simple) x >= 654 else if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
                 val mv = { _: Float, py: Float ->
                     val d = cab.lever.move((py - cy) / travel)
                     if (d != 0) { val before = cab.gear; cab.shift(d > 0); if (cab.gear != before || before == "M") tick() }
                 }
                 mv(x, y); Grip(mv) { cab.lever.release() }
             }
-            if (simple) y >= 203 else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
+            if (raiden) (if (simple) y >= 187 else y >= 267 && x >= 536) else if (simple) y >= 203 else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
                 own("neutral") { tick(); cab.neutral(); postDelayed(resync, 600); Grip(up = { removeCallbacks(resync) }) }
             else -> null
         }
@@ -592,7 +665,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         x >= 828 -> pedal("gas", true, y) { cab.gas = it }
         x >= 748 -> pedal("brake", false, y) { cab.brake = it }
         x < 165 && y > 345 -> tap(::openBoxes)
-        x in 317f..400f && y > 345 -> tap(::toggleMode)
+        !raiden && x in 317f..400f && y > 345 -> tap(::toggleMode)
         x >= 400 && cab.stepped -> grabStepped(x, y)
         x >= 400 && !cab.choice.box.isH -> grabSelector(x, y)
         x >= 400 && y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }

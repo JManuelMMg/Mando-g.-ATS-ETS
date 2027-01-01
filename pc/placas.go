@@ -35,9 +35,9 @@ func (s *scene) pusher(v Look, l, t, r, b, cy, travel, radius float64, name stri
 		y += travel
 	}
 	s.gate(l, t, r, b, x, cy-travel-radius*.5, cy+travel+radius*.5)
-	s.triangle(x, t+15, -1, pick(up, amber, cream))
+	s.triangle(x, t+15, -1, 8, pick(up, amber, cream))
 	s.text("SUBIR", x, t+32, 16, pick(up, amber, cream), s.narrow, center)
-	s.triangle(x, b-15, 1, pick(down, amber, cream))
+	s.triangle(x, b-15, 1, 8, pick(down, amber, cream))
 	s.text("BAJAR", x, b-32, 16, pick(down, amber, cream), s.narrow, center)
 	s.knob(x, y, radius, name, 21)
 }
@@ -85,7 +85,90 @@ func (s *scene) column(v Look, l, t, w, h float64, gears []string, size float64)
 	s.frame(l, t, l+w, t+h, 9, float64(pick(hot, 3, 2)), pick(hot, amber, white))
 }
 
-// gears es la placa de Raiden y Otras: todas las marchas, N, reversas y palanca.
+// tile es una casilla como las de la Eaton 18: blanca o negra con borde blanco, y ámbar si está puesta.
+func (s *scene) tile(l, t, r, b float64, on, light bool) {
+	s.box(l, t, r, b, 8, pick(on, amber, pick(light, white, ink)))
+	s.frame(l, t, r, b, 8, 2, white)
+}
+
+// plateLever es la palanca de la Raiden: el pomo y la línea de la Eaton 18, entre SUBIR y BAJAR.
+func (s *scene) plateLever(v Look, l, r, radius, size float64) {
+	x, y, up, down := (l+r)/2, 182., v.lit(31), v.lit(32)
+	if up && !down {
+		y -= 58
+	} else if down && !up {
+		y += 58
+	}
+	s.box(x-1.5, 60, x+1.5, 300, 0, white)
+	s.tile(l, 27, r, 68, up, true)
+	s.triangle(x, 37, -1, 6, ink)
+	s.text("SUBIR", x, 55, 18, ink, s.narrow, center)
+	s.tile(l, 297, r, 338, down, false)
+	s.text("BAJAR", x, 310, 18, pick(down, ink, white), s.narrow, center)
+	s.triangle(x, 328, 1, 6, pick(down, ink, white))
+	s.knob(x, y, radius, v.Gear, size)
+}
+
+func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
+	s.tile(l, t, r, b, v.lit(2) || v.Gear == "N", true)
+	s.text("N", (l+r)/2, (t+b)/2-8, size, ink, s.plate, center)
+	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
+}
+
+// raiden es la placa de las Raiden: cada grupo en una fila, o el modo secuencial.
+func (s *scene) raiden(v Look, m *model) {
+	for i, name := range [2]string{"PALANCA", "SECUENCIAL"} {
+		x, on := 415+float64(i)*159.5, v.Sequential == (i == 1)
+		s.tile(x, 347, x+155.5, 385, on, false)
+		s.text(name, x+77.75, 366, 20, pick(on, ink, white), s.narrow, center)
+	}
+	if v.Sequential {
+		s.frame(415, 27, 590, 182, 12, 2, white)
+		s.text(m.id(), 502.5, 43, 18, white, s.narrow, center)
+		s.text(v.Gear, 502.5, 114, 112, amber, s.narrow, center)
+		s.plateNeutral(v, 415, 192, 590, 338, 80, "MANTÉN: EMPAREJAR")
+		s.plateLever(v, 600, 730, 52, 30)
+		return
+	}
+	s.text(m.brand, 417, 39, 21, white, s.narrow, left)
+	s.text(m.number+" VELOCIDADES", 417, 63, 21, amber, s.narrow, left)
+	s.text(v.Gear, 606, 50, 60, amber, s.narrow, center)
+	s.box(417, 80, 650, 81, 0, 0xFF55575B)
+	most, long, at := 1, 1, 0
+	for _, g := range m.groups {
+		most = max(most, g.count)
+	}
+	for _, g := range m.forward {
+		long = max(long, len(g))
+	}
+	cell := 199 / float64(most)
+	size := min(30, (cell-5)/(float64(long)*.46))
+	for i, g := range m.groups {
+		list, y, hot := m.forward[at:at+g.count], 95+float64(i)*59, false
+		at += g.count
+		for _, name := range list {
+			hot = hot || name == v.Gear
+		}
+		s.box(451+float64(g.count)*cell, y+25.5, 693, y+28.5, 0, white)
+		s.text(g.title, 413, y+27, 14, pick(hot, amber, cream), s.narrow, left)
+		for k, name := range list {
+			x := 453 + float64(k)*cell
+			s.tile(x, y, x+cell-2, y+54, name == v.Gear, hot)
+			s.text(name, x+cell/2-1, y+27, size, pick(hot, ink, white), s.narrow, center)
+		}
+	}
+	n := len(m.reverse)
+	w := (118 - float64(n-1)*6) / float64(n)
+	for i := range n { // la que entra primero al bajar desde N queda junto a la N
+		g, x := m.reverse[n-1-i], 415+float64(i)*(w+6)
+		s.tile(x, 272, x+w, 338, g == v.Gear, false)
+		s.text(g, x+w/2, 305, 30, pick(g == v.Gear, ink, white), s.plate, center)
+	}
+	s.plateNeutral(v, 539, 272, 650, 338, 40, "MANTÉN")
+	s.plateLever(v, 658, 730, 36, 21)
+}
+
+// gears es la placa de Otras: todas las marchas, N, reversas y palanca.
 func (s *scene) gears(v Look, m *model) {
 	n := float64(len(m.groups))
 	w, size, at := (162-(n-1)*6)/n, 30., 0
@@ -122,7 +205,7 @@ func (s *scene) gears(v Look, m *model) {
 	s.pusher(v, 585, 130, 730, 386, 256, 40, 44, v.Gear)
 }
 
-// simple es el modo secuencial de Raiden y Otras: número, N y palanca más grandes.
+// simple es el modo secuencial de Otras: número, N y palanca más grandes.
 func (s *scene) simple(v Look, title string) {
 	s.number(415, 27, 590, 196, title, v.Gear, 116)
 	s.neutralKey(v, 415, 210, 590, 383, 92, "MANTÉN: EMPAREJAR")

@@ -33,6 +33,7 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 
 ## Placas y modo secuencial (versión 1.2)
 - **Placas:** `Model.groups` reparte las marchas en columnas y `CabinView.kt` las dibuja. `pc/cajas.go` repite la lista de modelos **en el mismo orden**, porque el paquete lleva el número de lugar; `pc/placas.go` repite el dibujo.
+- **Raiden (versión 1.3):** cada grupo va en una fila, la palanca a la derecha, las reversas y N abajo, y el interruptor de modo dentro de la placa. Es el dibujo que pidió el usuario, con las casillas, la línea y el pomo de la Eaton 18.
 - **Modo:** `Cab` guarda qué cajas van en SECUENCIAL (preferencia `modos`, por ejemplo `1,5`). En ese modo las H usan `Sequence` con `Box.steps` y `packet()` no incluye nunca los botones de `Shifter`. Cambiar de modo sigue la regla de cambiar de caja.
 - **Automática en secuencial:** muestra M. La app no sabe la marcha y no la inventa.
 

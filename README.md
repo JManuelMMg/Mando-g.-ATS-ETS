@@ -20,7 +20,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.2. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.3. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -55,7 +55,7 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 |---|---|
 | ![Raiden 21 en palanca](docs/capturas/caja-1-raiden-21-palanca.jpg) | ![Raiden 21 en secuencial](docs/capturas/caja-1-raiden-21-secuencial.jpg) |
 
-Las 21 marchas están a la vista en tres grupos: **BAJAS** (L1 a L7), **MEDIAS** (L8 a L14) y **ALTAS** (L15 a L21). Se ilumina la marcha puesta y resalta su grupo. Tocar una marcha de la placa no salta a ella: el juego cambia de una en una.
+Las 21 marchas están a la vista en tres filas: **BAJAS** (L1 a L7), **MEDIAS** (L8 a L14) y **ALTAS** (L15 a L21). Tiene las casillas, la línea y el pomo de la Eaton 18. La marcha puesta se ilumina en ámbar, su fila se pone blanca y el número sale en grande arriba. Las demás Raiden usan la misma placa con sus marchas. Tocar una marcha de la placa no salta a ella: el juego cambia de una en una.
 
 ### Las demás
 
@@ -71,7 +71,7 @@ La última fila son dos de la caja **6. Otras**, las dos en PALANCA.
 
 ### Modo PALANCA o SECUENCIAL
 
-El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar la caja. Cada caja recuerda el suyo; de fábrica todas vienen en PALANCA. Para cambiarlo hay que estar en neutral y sin gas.
+El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar la caja. En las Raiden está dentro de la placa: **PALANCA | SECUENCIAL**. Cada caja recuerda el suyo; de fábrica todas vienen en PALANCA. Para cambiarlo hay que estar en neutral y sin gas.
 
 | Caja | PALANCA | SECUENCIAL | Al cambiar de modo, en ATS |
 |---|---|---|---|
@@ -101,7 +101,7 @@ La ventana de la PC dibuja la misma placa, con el modelo, el modo y la marcha de
 
 # Instalación
 
-> **¿Ya tenías la 1.0 o la 1.1?** Actualiza **juntos** el APK y el `.exe`. La app 1.2 no funciona con un programa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
+> **¿Ya tenías la 1.0, la 1.1 o la 1.2?** Actualiza **juntos** el APK y el `.exe`. Con el programa de la 1.1 o la 1.0, la app 1.3 no funciona; con el de la 1.2 sí, pero dibuja la placa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.

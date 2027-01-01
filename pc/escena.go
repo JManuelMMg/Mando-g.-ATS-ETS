@@ -325,9 +325,14 @@ func (s *scene) cabin(v Look) {
 	x := wheelX + deg/450*58
 	s.box(x-12, 384, x+12, 392, 4, amber)
 	s.chip(v.Box, v.Model)
-	s.mode(v.Sequential)
 	m := modelOf(v.Box, v.Model)
+	raiden := m != nil && v.Box == sequential // lleva el modo dentro de la placa
+	if !raiden {
+		s.mode(v.Sequential)
+	}
 	switch {
+	case raiden:
+		s.raiden(v, m)
 	case m != nil && v.Sequential:
 		s.simple(v, m.id())
 	case m != nil:
@@ -375,8 +380,8 @@ func (s *scene) chip(box, number uint8) {
 	s.text(name, 126, 383, size, amber, s.narrow, center)
 }
 
-func (s *scene) triangle(x, y, dir float64, col uint32) {
-	s.fill(new(path).move(x, y+dir*8).line(x-12.4, y-dir*8).line(x+12.4, y-dir*8), image.NewUniform(argb(col)))
+func (s *scene) triangle(x, y, dir, size float64, col uint32) {
+	s.fill(new(path).move(x, y+dir*size).line(x-size*1.55, y-dir*size).line(x+size*1.55, y-dir*size), image.NewUniform(argb(col)))
 }
 
 func (s *scene) pedal(x float64, name string, pct int, gas bool) {

@@ -41,7 +41,7 @@ class PlatesTest {
     @Test fun `capturas de todas las cajas en los dos modos`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); show(c)
-            if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(660f, 200f - if (seq && ch.box.isSequence) 60 else 0) } }
+            if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(690f, 140f) } }
             else if (ch.box == Box.AUTOMATIC) tap(465f, 326f)
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
@@ -55,19 +55,21 @@ class PlatesTest {
         v = CabinView(Robolectric.buildActivity(android.app.Activity::class.java).get(), c, {}) { saved += Modes.save(c.modes) }; size(1830, 824)
         tap(358f, 375f); assertTrue(c.sequential)
         assertNull(c.choose(Choice(Box.SEQUENTIAL))); assertFalse("cada caja guarda el suyo", c.sequential)
-        tap(358f, 375f); assertEquals(listOf("5", "1,5"), saved)
+        // La Raiden lo lleva dentro de la placa; tocar el que ya está puesto no hace nada.
+        tap(358f, 375f); tap(490f, 366f); assertFalse(c.sequential); tap(650f, 366f); assertTrue(c.sequential); tap(650f, 366f); assertEquals(listOf("5", "1,5"), saved)
+        tap(490f, 366f); assertFalse(c.sequential); assertEquals("5", saved.last()); tap(650f, 366f)
         c.choose(Choice.FACTORY); assertTrue(c.sequential); tap(358f, 375f); assertEquals("1", saved.last())
     }
     @Test fun `el modo no cambia con marcha o gas`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c)
-        tap(660f, 200f); assertEquals("L1", c.gear); tap(358f, 375f); assertFalse(c.sequential); assertTrue("neutral" in v.notice && "modo" in v.notice)
-        tap(455f, 340f); c.gas = .2f; tap(358f, 375f); assertFalse(c.sequential); assertTrue("gas" in v.notice)
-        c.gas = 0f; tap(358f, 375f); assertTrue(c.sequential)
+        tap(690f, 140f); assertEquals("L1", c.gear); tap(650f, 366f); assertFalse(c.sequential); assertTrue("neutral" in v.notice && "modo" in v.notice)
+        tap(590f, 300f); c.gas = .2f; tap(650f, 366f); assertFalse(c.sequential); assertTrue("gas" in v.notice)
+        c.gas = 0f; tap(650f, 366f); assertTrue(c.sequential)
     }
     @Test fun `tocar una marcha de la placa no salta a ella`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped || seq && ch.box.isSequence) continue
-            show(c); for (x in 416..576 step 20) for (y in 45..290 step 15) tap(x.toFloat(), y.toFloat())
+            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 630 else 576) step 10) for (y in 45..(if (ch.box == Box.SEQUENTIAL) 262 else 290) step 15) tap(x.toFloat(), y.toFloat())
             assertEquals("N", c.gear); repeat(50) { assertEquals(0, java.nio.ByteBuffer.wrap(c.frame(16)).getInt(16)) }
         }
     }
@@ -77,10 +79,11 @@ class PlatesTest {
             show(c) // puesta en pantalla: sin eso Android no cuenta el tiempo del toque
             Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(v)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); size(1830, 824)
-            tap(660f, if (seq && ch.box.isSequence) 140f else 200f); assertNotEquals("N", c.gear)
-            c.shift(true); touch(MotionEvent.ACTION_DOWN, 455f, 340f)
+            tap(690f, 140f); assertNotEquals("N", c.gear)
+            c.shift(true); val nx = if (ch.box == Box.SEQUENTIAL) 580f else 455f; val ny = if (ch.box == Box.SEQUENTIAL) 305f else 340f
+            touch(MotionEvent.ACTION_DOWN, nx, ny)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
-            assertEquals(name(ch), "Caja emparejada en N", v.notice); touch(MotionEvent.ACTION_UP, 455f, 340f)
+            assertEquals(name(ch), "Caja emparejada en N", v.notice); touch(MotionEvent.ACTION_UP, nx, ny)
             assertEquals("N", c.gear); assertEquals(listOf(2), presses(c))
         }
     }

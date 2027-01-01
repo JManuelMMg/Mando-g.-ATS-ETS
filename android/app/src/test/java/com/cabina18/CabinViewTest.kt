@@ -86,8 +86,8 @@ class CabinViewTest {
         openBoxes(); shot("selector")
         tap(150f, 140f); assertEquals(CabinView.Screen.MODELS, v.screen); shot("modelos-raiden")
         tap(460f, 320f); assertEquals("21", cab.choice.model!!.number); assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(cab.choice, saved)
-        repeat(8) { tap(653f, 140f) }; assertEquals("L8", cab.gear); press(0, 653f, 140f); shot("caja-1"); lift(0)
-        tap(490f, 300f); assertEquals("N", cab.gear)
+        repeat(8) { tap(690f, 140f) }; assertEquals("L8", cab.gear); press(0, 690f, 140f); shot("caja-1"); lift(0)
+        tap(590f, 300f); assertEquals("N", cab.gear)
         openBoxes(); tap(450f, 140f); assertEquals(Box.AUTOMATIC, cab.choice.box)
         tap(490f, 330f); assertEquals("D", cab.gear); shot("caja-2"); tap(490f, 200f)
         openBoxes(); tap(750f, 140f); assertEquals(Box.EATON10, cab.choice.box)
@@ -111,15 +111,15 @@ class CabinViewTest {
     @Test fun `secuencial con gas y volante a la vez`() {
         cab.choose(Choice(Box.SEQUENTIAL)); cab.toggleMode()
         press(0, 868f, 145f); press(1, 242f, 90f); drag(1, 372f, 220f)
-        press(2, 653f, 206f); drag(2, 653f, 130f); drag(2, 653f, 120f); drag(2, 653f, 206f); drag(2, 653f, 130f); assertEquals("L2", cab.gear)
+        press(2, 653f, 182f); drag(2, 653f, 130f); drag(2, 653f, 120f); drag(2, 653f, 182f); drag(2, 653f, 130f); assertEquals("L2", cab.gear)
         drag(2, 653f, 290f); assertEquals("L1", cab.gear); lift(2); assertEquals(0f, cab.lever.y, 0f)
         assertEquals(1f, cab.gas, .01f); assertEquals(90f, cab.wheel.angle, .5f); lift(1); lift(0)
     }
     @Test fun `mantener N empareja y un toque corto no`() {
         ShadowChoreographer.setPaused(true) // en pantalla de verdad: sin ella Android no cuenta el tiempo del toque
         val a = Robolectric.buildActivity(android.app.Activity::class.java).setup().get(); a.setContentView(v); idle(50); size(1830, 824)
-        cab.choose(Choice(Box.SEQUENTIAL)); tap(490f, 300f); idle(1000); assertEquals("", v.notice)
-        press(0, 490f, 300f); idle(700); assertTrue("emparejada" in v.notice); lift(0)
+        cab.choose(Choice(Box.SEQUENTIAL)); tap(590f, 300f); idle(1000); assertEquals("", v.notice)
+        press(0, 590f, 300f); idle(700); assertTrue("emparejada" in v.notice); lift(0)
     }
     @Test fun `atras sale de la eleccion paso a paso`() {
         assertFalse(v.back()); openBoxes(); tap(150f, 140f); assertTrue(v.back()); assertEquals(CabinView.Screen.BOXES, v.screen)
