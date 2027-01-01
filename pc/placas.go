@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"slices"
 )
@@ -25,8 +26,103 @@ func (s *scene) gate(l, t, r, b, x, from, to float64) {
 			s.box(sx-3.5, sy-.7, sx+3.5, sy+.7, 0, 0xFF3A3C40)
 		}
 	}
+	if from == to { // la ranura la pone quien llama
+		return
+	}
 	s.box(x-11, from, x+11, to, 11, 0xFF000000)
 	s.frame(x-11, from, x+11, to, 11, 2, 0xFFC4C7CB)
+}
+
+// plateSmall es cuánto se achica la placa para dejar sitio al retardador.
+const plateSmall = .836
+
+// retarder son el − y el + junto a la placa, y abajo una barra por nivel.
+func (s *scene) retarder(v Look) {
+	for i, name := range [2]string{"+", "−"} {
+		s.key(690, 25+float64(i)*212, 42, 92, name, 44, v.Lit.has(25-i))
+	}
+	s.text("RETAR-", 711, 136, 14, cream, s.narrow, center)
+	s.text("DADOR", 711, 150, 14, cream, s.narrow, center)
+	s.text(fmt.Sprint(v.Retarder), 711, 190, 58, pick(v.Retarder > 0, amber, cream), s.narrow, center)
+	s.text(fmt.Sprint("DE ", v.MaxRet), 711, 222, 14, dim, s.narrow, center)
+	w := 321 / float64(v.MaxRet+1)
+	for i := range int(v.MaxRet) + 1 {
+		s.bar(v, 414+float64(i)*w, 339, w-4, 50, i)
+	}
+}
+
+// bar es la barra de un nivel: más alta cuanto más frena.
+func (s *scene) bar(v Look, l, t, w, h float64, i int) {
+	now, on, off, rad := int(v.Retarder), i == int(v.Retarder), v.missing(45+min(i, 5)), min(6, w/4)
+	s.box(l, t, l+w, t+h, rad, 0xFF1F2023)
+	s.box(l, t+h*.5*(1-float64(i)/float64(v.MaxRet)), l+w, t+h, rad,
+		pick(on, amber, pick(off, 0xFF2B2C2F, pick(i > 0 && i < now, 0xFF7A5418, 0xFF45474C))))
+	s.frame(l, t, l+w, t+h, rad, map[bool]float64{true: 2.5, false: 1.2}[on], pick(on, amber, chrome))
+	size := min(24, h*.44)
+	if i > 9 {
+		size = min(size, w*.62)
+	}
+	s.text(fmt.Sprint(i), l+w/2, t+h*.74, size, pick(on, ink, pick(off, grey, white)), s.plate, center)
+}
+
+// automatic es la automática con modelo: enseña sus marchas y reversas, y se ilumina R, N, D o M.
+func (s *scene) automatic(v Look, m *model) {
+	n := len(m.groups)
+	h := min(40, 106/float64(n))
+	if v.Sequential {
+		h = 26
+	}
+	s.fitText(m.id(), 417, 34, 20, 311, white, s.narrow, left)
+	cols := 6
+	for _, g := range m.groups {
+		cols = max(cols, g.count)
+	}
+	cell := func(l, t, w float64, name string, bg, col uint32) {
+		s.box(l, t, l+w-3, t+h-3, 5, bg)
+		s.frame(l, t, l+w-3, t+h-3, 5, 1.5, white)
+		s.fitText(name, l+(w-3)/2, t+(h-3)/2, min(20, (h-3)*.74), w-10, col, s.plate, center)
+	}
+	w, at, y := 315/float64(cols), 0, 48.
+	for i, g := range m.groups {
+		for k := range g.count {
+			cell(415+float64(k)*w, y, w, m.forward[at], pick(i == 0, 0xFF000000, pick(i < n-1, 0xFFB4B7BC, white)), pick(i == 0, white, ink))
+			at++
+		}
+		y += h
+	}
+	y += 5
+	s.text("REVERSA", 417, y+h/2-1.5, 15, dim, s.narrow, left)
+	w = 255 / float64(max(len(m.reverse), 4))
+	for i, g := range m.reverse {
+		on := len(m.reverse) == 1 && v.Gear == "R" // con una sola sí se sabe cuál es
+		cell(475+float64(i)*w, y, w, g, pick(on, amber, 0xFF000000), pick(on, ink, white))
+	}
+	if v.Sequential {
+		s.number(415, 164, 585, 276, "MARCHA", v.Gear, 72)
+		s.neutralKey(v, 415, 286, 585, 383, 50, "MANTÉN: EMPAREJAR")
+		s.pusher(v, 595, 164, 730, 386, 275, 26, 36, v.Gear)
+		return
+	}
+	s.gate(415, 200, 600, 386, 0, 0, 0)
+	s.box(431, 323, 584, 345, 11, 0xFF000000)
+	s.frame(431, 323, 584, 345, 11, 2, 0xFFC4C7CB)
+	kx := 507.5
+	for i, g := range [3]string{"R", "N", "D"} {
+		x, on := 449+float64(i)*58.5, v.Gear == g
+		if on {
+			kx = x
+		}
+		s.tile(x-25, 222, x+25, 280, on, false)
+		s.text(g, x, 251, 38, pick(on, ink, white), s.plate, center)
+		s.box(x-1.5, 283, x+1.5, 321, 0, 0xFFC4C7CB)
+	}
+	s.knob(kx, 334, 33, v.Gear, 24)
+	for i, g := range [2][2]string{{"+", "SUBIR"}, {"−", "BAJAR"}} {
+		t, on := 200+float64(i)*95, v.lit(31+i)
+		s.key(610, t, 120, 88, "", 1, on)
+		s.text(g[0], 670, t+34, 56, pick(on, ink, cream), s.narrow, center)
+		s.text(g[1], 670, t+72, 17, pick(on, ink, cream), s.narrow, center)
+	}
 }
 
 // pusher es la palanca de subir y bajar. Se ve empujada mientras dura el toque.
@@ -118,7 +214,7 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
-// grid es una Raiden en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
+// grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
 // El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
 func (s *scene) grid(v Look, m *model) {
 	slots, ranges := m.grid(), len(m.groups)
@@ -129,7 +225,7 @@ func (s *scene) grid(v Look, m *model) {
 		}
 	}
 	s.text(m.brand, 422, 44, 20, white, s.narrow, left)
-	s.text(m.number+" VELOCIDADES", 422, 70, 20, amber, s.narrow, left)
+	s.text(m.heading(), 422, 70, 20, amber, s.narrow, left)
 	if ranges == 1 {
 		s.text(v.Gear, 670, 58, 66, amber, s.narrow, center)
 	} else {
@@ -205,8 +301,8 @@ func (s *scene) grid(v Look, m *model) {
 	s.knob(kx, ky, 27, v.Gear, 18)
 }
 
-// raiden es la placa de las Raiden: la H, o el modo secuencial.
-func (s *scene) raiden(v Look, m *model) {
+// ranges es la placa de las Raiden y las Eaton de Otras: la H, o el modo secuencial.
+func (s *scene) ranges(v Look, m *model) {
 	for i, name := range [2]string{"PALANCA", "SECUENCIAL"} {
 		x, on := 415+float64(i)*159.5, v.Sequential == (i == 1)
 		s.tile(x, 347, x+155.5, 385, on, false)

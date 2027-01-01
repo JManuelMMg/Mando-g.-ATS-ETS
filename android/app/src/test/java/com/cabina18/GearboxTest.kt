@@ -32,10 +32,11 @@ class GearboxTest {
         Model.RAIDEN.forEach { walk(Choice(Box.SEQUENTIAL, it)) }; Model.OTHERS.forEach { walk(Choice(Box.OTHER, it)) }
     }
     @Test fun `cantidades y nombres de los modelos`() {
-        assertEquals(listOf("5" to "6/1", "6" to "6/2", "10" to "10/1", "12" to "12/2", "13" to "13/1", "15" to "15/1", "18" to "18/1", "21" to "21/2", "22" to "22/1"),
+        assertEquals(listOf("5" to "6/1", "6" to "6/2", "10" to "10/1", "12" to "12/2", "13" to "13/1", "15" to "15/1", "18" to "18/1", "21" to "21/2", "22" to "22/1", "18 + RET" to "20/1"),
             Model.RAIDEN.map { it.number to "${it.forward.size}/${it.reverse.size}" })
         assertEquals("L21", raiden(21).forward.last()); assertEquals(listOf("RL", "RH"), raiden(21).reverse); assertEquals(listOf("R"), raiden(22).reverse)
-        assertEquals(listOf("EATON 9" to "9/2", "EATON 11" to "11/3", "EATON 15" to "15/3", "MAXITORQUE 5" to "5/1", "MAXITORQUE 6" to "6/5", "MAXITORQUE 10" to "10/5", "MAXITORQUE 12" to "12/5"),
+        assertEquals(listOf("EATON 9" to "9/2", "EATON 11" to "11/3", "EATON 15" to "15/3", "MAXITORQUE 5" to "5/1", "MAXITORQUE 6" to "6/5", "MAXITORQUE 10" to "10/5", "MAXITORQUE 12" to "12/5", "EATON 8LL" to "10/3", "FULLER RT 18" to "18/2",
+            "MACK T-306" to "6/1", "MACK T-309" to "9/2", "MACK T-310" to "10/2", "MACK T-313" to "13/2", "MACK T-318" to "18/3"),
             Model.OTHERS.map { it.id to "${it.forward.size}/${it.reverse.size}" })
         assertEquals("21", Choice(Box.SEQUENTIAL).model!!.number)
     }
@@ -105,8 +106,9 @@ class GearboxTest {
         c.choose(Choice(Box.AUTOMATIC)); c.select("D"); assertNotNull(c.choose(Choice.FACTORY))
     }
     @Test fun `la eleccion se guarda y lo dañado vuelve a fabrica`() {
-        val all = Box.entries.flatMap { b -> if (b.isSequence) b.models.map { Choice(b, it) } else listOf(Choice(b)) }
+        val all = Box.entries.flatMap { b -> b.models.map { Choice(b, it) } + Choice(b) }
         all.forEach { assertEquals(it, Choice.load(it.save())); assertTrue(it.save(), it.model === Choice.load(it.save()).model) }
+        assertEquals("un modelo de automática que ya no está", Choice(Box.AUTOMATIC), Choice.load("2:ALLISON 99"))
         listOf(null, "", "9", "1", "1:RAIDEN 7", "x:y", "6:RAIDEN 21").forEach { assertEquals(Choice.FACTORY, Choice.load(it)) }
     }
     /** Los mismos bytes están en pc/protocol_test.go. */
@@ -149,7 +151,7 @@ class GearboxTest {
         listOf(null, "", "9", "x,,").forEach { assertEquals(emptySet<Box>(), Modes.load(it)) }
     }
     @Test fun `los grupos de la placa cubren todas las marchas`() {
-        (Model.RAIDEN + Model.OTHERS).forEach { assertEquals(it.id, it.forward.size, it.groups.sumOf { g -> g.second }) }
+        (Model.RAIDEN + Model.AUTOMATICS + Model.OTHERS).forEach { assertEquals(it.id, it.forward.size, it.groups.sumOf { g -> g.second }) }
         assertEquals(listOf("BAJAS" to 7, "MEDIAS" to 7, "ALTAS" to 7), raiden(21).groups)
     }
     @Test fun `cada marcha secuencial cae en su casilla de la H`() {
@@ -167,19 +169,24 @@ class GearboxTest {
     /** Un paquete real por cada marcha de cada caja y modo; pc/cajas_test.go los lee con PAQUETES. */
     @Test fun `paquetes de todas las marchas para la PC`() {
         val out = java.io.ByteArrayOutputStream()
-        for (b in Box.entries) for (m in b.models.ifEmpty { listOf(null) }) for (seq in listOf(false, true)) {
+        for (b in Box.entries) for (m in if (b.isSequence) b.models else b.models + null) for (seq in listOf(false, true)) {
             fun cab() = Cab(Choice(b, m), if (seq) setOf(b) else emptySet())
             fun Cab.put() = repeat(3) { out.write(frame(150)) }
-            if (cab().stepped) { val c = cab(); repeat(30) { c.up(); c.put() }; repeat(40) { c.down(); c.put() }; c.neutral(); c.put() }
+            if (b.isSequence || cab().stepped) { val c = cab(); repeat(30) { c.up(); c.put() }; repeat(40) { c.down(); c.put() }; c.neutral(); c.put() }
             else if (b == Box.AUTOMATIC) { val c = cab(); for (g in listOf("R", "N", "D")) { c.select(g); c.put() }; c.manual(true); c.put() }
             else for (high in listOf(false, true)) for (split in listOf(false, true)) for (slot in 1..6) {
                 val c = cab(); if (high) c.shifter.toggleRange(); c.shifter.go(slot); if (split) c.shifter.toggleSplit(); c.put()
             }
         }
+        // Cada nivel de retardador y cada página.
+        for (b in Box.entries) for (m in b.models + null) for (n in Choice(b, m).retarders) {
+            val c = Cab(Choice(b, m), versions = mapOf(Choice(b, m).save() to n)); assertEquals(n, c.maxRetarder)
+            for (to in 0..n) { c.setRetarder(to); c.page = Page.entries[to % 6]; repeat(3) { out.write(c.frame(150)) } }
+        }
         assertEquals(0, out.size() % Packet.SIZE4)
         java.io.File("build/paquetes.bin").apply { parentFile!!.mkdirs(); writeBytes(out.toByteArray()) }
     }
     @Test fun `todas las marchas caben en el paquete`() {
-        (Model.RAIDEN + Model.OTHERS).flatMap { it.forward + it.reverse }.forEach { assertTrue(it, it.length <= 4) }
+        (Model.RAIDEN + Model.AUTOMATICS + Model.OTHERS).flatMap { it.forward + it.reverse }.forEach { assertTrue(it, it.length <= 4) }
     }
 }

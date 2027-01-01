@@ -64,7 +64,7 @@ class Shifter(private val box: Box = Box.EATON18) {
     val gear: String get() {
         val name = when (slot) {
             0 -> return "N"
-            Btn.R -> if (box == Box.EATON18) "R·" else if (engagedHigh) "RH" else "RL"
+            Btn.R -> if (box == Box.EATON18) (if (engagedHigh) "R2" else "R1") else if (engagedHigh) "RH" else "RL"
             else -> box.cells[slot - 2].let { if (engagedHigh) it.first else it.second } + if (slot == Btn.LO && box == Box.EATON18) "·" else ""
         }
         return name + if (!splitActive) "" else if (splitHigh) "H" else "L"
@@ -112,7 +112,7 @@ class Shifter(private val box: Box = Box.EATON18) {
 }
 
 /**
- * Palanca en H de las Raiden: la reversa y las marchas de cada rango, según el modelo.
+ * Palanca en H de las Raiden y de las Eaton de Otras: la reversa y las marchas de cada rango, según el modelo.
  * Como en la Eaton 18, el rango se prepara antes y entra al pasar por neutral.
  */
 class RangeShifter(private val model: Model) {

@@ -91,8 +91,8 @@ func (s *scene) zone(x, y, w, h float64, do string) {
 // shifts son los botones de marcha de las cajas sin H.
 var shifts = bits(1, 2, 3, 31, 32)
 
-// cabinButtons son los que se ven en la cabina: los de marcha, el claxon y las direccionales.
-var cabinButtons = shifts.or(bits(9, 11, 12))
+// cabinButtons son los que se ven en la cabina: los de marcha, el claxon, las direccionales y el retardador.
+var cabinButtons = shifts.or(bits(9, 11, 12, 24, 25))
 
 // dashState es todo lo que decide cómo se ve el tablero.
 type dashState struct {
@@ -123,8 +123,10 @@ func (s *scene) paint(v Look) image.Rectangle {
 		seq                             bool
 		high, split, on                 bool
 		lit                             mask
+		ret, max                        uint8
+		buttons                         int
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons)}
+	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons), v.Retarder, v.MaxRet, v.Buttons}
 	var bottom any = dashState{v.Lit.without(shifts), v.On, v.Full, v.Retarder, v.MaxRet, v.Page, v.EngineBrake, v.Buttons}
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
@@ -344,29 +346,39 @@ func (s *scene) cabin(v Look) {
 	s.box(x-12, 384, x+12, 392, 4, amber)
 	s.chip(v.Box, v.Model)
 	m := modelOf(v.Box, v.Model)
-	raiden := m != nil && v.Box == sequential // lleva el modo dentro de la placa
-	if !raiden {
+	inside := m != nil && m.lever() // lleva el modo dentro de la placa
+	if !inside {
 		s.mode(v.Sequential)
 	}
-	switch {
-	case raiden:
-		s.raiden(v, m)
-	case m != nil && v.Sequential:
-		s.simple(v, m.id())
-	case m != nil:
-		s.gears(v, m)
-	case v.Box == sequential || v.Box == other: // app 1.1: no dice el modelo
-		s.simple(v, "MARCHA")
-	case v.Box == automatic && v.Sequential:
-		s.manual(v)
-	case v.Box == automatic:
-		s.selector(v)
-	case v.Sequential:
-		s.stepsH(v)
-	default:
-		s.plaque(v.Box)
-		s.lever(v)
+	plate := func() {
+		switch {
+		case inside:
+			s.ranges(v, m)
+		case m != nil && m.automatic:
+			s.automatic(v, m)
+		case m != nil && v.Sequential:
+			s.simple(v, m.id())
+		case m != nil:
+			s.gears(v, m)
+		case v.Box == sequential || v.Box == other: // app 1.1: no dice el modelo
+			s.simple(v, "MARCHA")
+		case v.Box == automatic && v.Sequential:
+			s.manual(v)
+		case v.Box == automatic:
+			s.selector(v)
+		case v.Sequential:
+			s.stepsH(v)
+		default:
+			s.plaque(v.Box)
+			s.lever(v)
+		}
 	}
+	if v.MaxRet == 0 {
+		plate()
+		return
+	}
+	s.shrink(407, 17, plateSmall, plate)
+	s.retarder(v)
 }
 
 // chip dice qué caja usa el teléfono. Las apps 1.0 y 1.1 no mandan el modelo.
@@ -376,7 +388,7 @@ func (s *scene) chip(box, number uint8) {
 	m := modelOf(box, number)
 	switch {
 	case m != nil:
-		top, name = m.brand, m.number
+		top, name = m.brand, m.short()
 	case box == sequential:
 		top, name, size = "CAJA", "SECUENCIAL", 13.5
 	case box == automatic:
@@ -390,12 +402,8 @@ func (s *scene) chip(box, number uint8) {
 	default:
 		top, name = "CAJA", "OTRA"
 	}
-	brand := 15.
-	if len(top) > 8 {
-		brand = 12.5
-	}
-	s.text(top, 126, 363, brand, cream, s.narrow, center)
-	s.text(name, 126, 383, size, amber, s.narrow, center)
+	s.fitText(top, 126, 363, 15, 60, cream, s.narrow, center)
+	s.fitText(name, 126, 383, size, 62, amber, s.narrow, center)
 }
 
 func (s *scene) triangle(x, y, dir, size float64, col uint32) {

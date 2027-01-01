@@ -36,8 +36,10 @@ class CabinViewTest {
         val a = if (ids.size > 1 && action != MotionEvent.ACTION_MOVE && action != MotionEvent.ACTION_CANCEL) (if (action == MotionEvent.ACTION_DOWN) MotionEvent.ACTION_POINTER_DOWN else MotionEvent.ACTION_POINTER_UP) or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT) else action
         v.onTouchEvent(MotionEvent.obtain(0, 0, a, ids.size, props, co, 0, 0, 1f, 1f, 0, 0, 0, 0))
     }
-    private fun press(id: Int, x: Float, y: Float) { down[id] = x to y; send(MotionEvent.ACTION_DOWN, id) }
-    private fun drag(id: Int, x: Float, y: Float) { down[id] = x to y; send(MotionEvent.ACTION_MOVE, id) }
+    /** Las medidas son las de la placa entera; con retardador se dibuja más chica. */
+    private fun at(x: Float, y: Float) = if (cab.maxRetarder > 0 && v.screen == CabinView.Screen.CABIN && x > 406 && x < 739) 407 + (x - 407) * .836f to 17 + (y - 17) * .836f else x to y
+    private fun press(id: Int, x: Float, y: Float) { down[id] = at(x, y); send(MotionEvent.ACTION_DOWN, id) }
+    private fun drag(id: Int, x: Float, y: Float) { down[id] = at(x, y); send(MotionEvent.ACTION_MOVE, id) }
     private fun lift(id: Int) { send(MotionEvent.ACTION_UP, id); down.remove(id) }
     private fun shot(name: String) {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
@@ -85,22 +87,22 @@ class CabinViewTest {
         v = CabinView(v.context, cab, {}) { saved = it }; size(1830, 824); v.connected = true
         openBoxes(); shot("selector")
         tap(150f, 140f); assertEquals(CabinView.Screen.MODELS, v.screen); shot("modelos-raiden")
-        tap(460f, 320f); assertEquals("21", cab.choice.model!!.number); assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(cab.choice, saved)
+        tap(460f, 320f); assertEquals(CabinView.Screen.VERSION, v.screen); shot("version"); tap(700f, 220f); assertEquals(5, cab.maxRetarder); assertEquals("21", cab.choice.model!!.number); assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(cab.choice, saved)
         tap(637f, 40f); press(0, 572f, 222f); drag(0, 454f, 222f); drag(0, 454f, 300f); assertEquals("L8", cab.gear); shot("caja-1")
         drag(0, 454f, 222f); assertEquals("cruzar neutral no lo manda", "L8", cab.gear); lift(0); assertEquals("N", cab.gear)
-        openBoxes(); tap(450f, 140f); assertEquals(Box.AUTOMATIC, cab.choice.box)
+        openBoxes(); tap(450f, 140f); shot("modelos-automatica"); tap(650f, 30f); shot("modelos-automatica-2"); tap(650f, 30f); tap(100f, 90f); assertNull(cab.choice.model); assertEquals(Box.AUTOMATIC, cab.choice.box)
         tap(490f, 330f); assertEquals("D", cab.gear); shot("caja-2"); tap(490f, 200f)
-        openBoxes(); tap(750f, 140f); assertEquals(Box.EATON10, cab.choice.box)
+        openBoxes(); tap(750f, 140f); tap(200f, 220f); assertEquals(Box.EATON10, cab.choice.box)
         tap(660f, 60f); press(0, 572f, 251f); drag(0, 678f, 251f); drag(0, 678f, 380f); assertEquals("10", cab.gear); shot("caja-3"); drag(0, 678f, 251f); lift(0)
-        openBoxes(); tap(150f, 320f); assertEquals(Box.EATON13, cab.choice.box); shot("caja-4-bajo")
+        openBoxes(); tap(150f, 320f); tap(120f, 220f); assertEquals(Box.EATON13, cab.choice.box); shot("caja-4-bajo")
         tap(660f, 60f); tap(500f, 60f); press(0, 572f, 251f); drag(0, 572f, 130f); assertEquals("5H", cab.gear); shot("caja-4"); drag(0, 572f, 251f); lift(0)
-        openBoxes(); tap(750f, 320f); shot("modelos-otras"); tap(570f, 140f); assertEquals("EATON 15", cab.choice.model!!.id)
-        repeat(3) { tap(653f, 140f) }; assertEquals("DR3", cab.gear); shot("caja-6"); tap(490f, 300f)
-        openBoxes(); tap(450f, 320f); assertEquals(Choice.FACTORY, cab.choice); assertEquals(Choice.FACTORY, saved)
+        openBoxes(); tap(750f, 320f); shot("modelos-otras"); tap(460f, 100f); tap(200f, 220f); assertEquals("EATON 15", cab.choice.model!!.id)
+        press(0, 572f, 222f); drag(0, 454f, 222f); drag(0, 454f, 300f); assertEquals("DR1", cab.gear); shot("caja-6"); drag(0, 454f, 222f); lift(0)
+        openBoxes(); tap(450f, 320f); shot("version-18"); tap(100f, 220f); assertEquals(Choice.FACTORY, cab.choice); assertEquals(Choice.FACTORY, saved)
         // Un teléfono angosto.
         size(1280, 720); shot("angosto-caja-5"); cab.choose(Choice(Box.SEQUENTIAL)); shot("angosto-caja-1")
         cab.choose(Choice(Box.OTHER, Model.OTHERS[6])); shot("angosto-caja-6"); cab.choose(Choice(Box.AUTOMATIC)); shot("angosto-caja-2")
-        v.screen = CabinView.Screen.BOXES; shot("angosto-selector"); v.screen = CabinView.Screen.MODELS; shot("angosto-modelos")
+        v.screen = CabinView.Screen.BOXES; shot("angosto-selector"); tap(450f, 130f); shot("angosto-modelos")
     }
     @Test fun `con gas o marcha no abre el selector y lo dice`() {
         press(0, 868f, 145f); press(1, 126f, 375f); lift(1)
@@ -130,7 +132,7 @@ class CabinViewTest {
         fun viewOf(a: MainActivity) = (a.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as CabinView
         val a = Robolectric.buildActivity(MainActivity::class.java).setup()
         v = viewOf(a.get()); size(1830, 824)
-        openBoxes(); tap(750f, 320f); tap(790f, 140f); a.pause().stop().destroy()
+        openBoxes(); tap(750f, 320f); tap(650f, 100f); a.pause().stop().destroy()
         assertEquals("6:MAXITORQUE 5", a.get().getSharedPreferences("cabina", 0).getString("caja", null))
         val b = Robolectric.buildActivity(MainActivity::class.java).setup()
         v = viewOf(b.get()); size(1830, 824); tap(653f, 280f); b.pause().stop().destroy()

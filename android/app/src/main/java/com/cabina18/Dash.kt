@@ -26,6 +26,7 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         if (cab.page == Page.MAIN) { v.img(c, R.drawable.bg2, 0f, 0f, W, Page.TABS); main(c) }
         else {
             v.img(c, R.drawable.bg3, 0f, 0f, W, Page.TABS)
+            if (cab.page == Page.BRAKES) retarder(c)
             if (cab.page == Page.LIGHTS) { panel(c, 12f, 7f, 228f, 351f); knob(c, 120f, 137f); strobes(c, 714f, 7f, 189f, 344f) }
         }
         each { k, x, y, w, h -> if (k.button == Page.STROBE) strobes(c, x, y, w, h) else rocker(c, k, x, y, w, h) }
@@ -95,6 +96,25 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
     }
     private fun angle(i: Int) = Math.toRadians(-116.0 + i * 58).toFloat()
 
+    /** Retardador: el mismo nivel que en la placa. */
+    private fun retarder(c: Canvas) {
+        panel(c, 12f, 7f, 228f, 351f); v.text(c, "RETARDADOR", 120f, 27f, 20f, CREAM)
+        val n = cab.maxRetarder
+        v.key(c, 22f, 44f, 62f, "", cab.lit(Btn.RET_DOWN), 62f); v.key(c, 156f, 44f, 62f, "", Btn.RET_UP in cab.held, 62f)
+        v.text(c, "−", 53f, 75f, 44f, CREAM); v.text(c, "+", 187f, 75f, 44f, CREAM)
+        if (n == 0) {
+            listOf("La caja elegida no", "lleva retardador.", "", "Si tu camión sí lo trae,", "− y + mueven su nivel.").forEachIndexed { i, s -> v.text(c, s, 120f, 150f + i * 26, 20f, if (i < 2) CREAM else DIM) }
+            return
+        }
+        v.text(c, "${cab.retarder}", 120f, 70f, 58f, if (cab.retarder > 0) AMBER else CREAM); v.text(c, "DE $n", 120f, 104f, 15f, DIM)
+        for (i in 0..n) level(i, n).let { v.bar(c, it[0], it[1], it[2], it[3], i, n) }
+    }
+    /** Sitio de la barra de un nivel en el panel. */
+    private fun level(i: Int, n: Int): FloatArray {
+        val cols = if (n < 6) 2 else 3; val rows = (n + cols) / cols; val w = 200f / cols; val h = 228f / rows
+        return floatArrayOf(22 + i % cols * w, 120 + i / cols * h, w - 5, h - 6)
+    }
+
     private fun main(c: Canvas) {
         valve(c, 3f, "FRENO DE PARQUEO", Btn.PARK, R.drawable.park, v.vivid)
         valve(c, 179f, "AIRE DEL REMOLQUE", Btn.TRAILER, R.drawable.trail, v.pic)
@@ -141,11 +161,19 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         if (v.missing(b)) { v.say("vJoy no tiene el botón $b: pon 128"); return null }
         v.tick(); return Grip(drop = {}) { action() }
     }
-    private fun touch(k: Control): Grip? = if (k.kind == Kind.HOLD && !v.missing(k.button)) v.hold(k.button) else press(k.button) { cab.tap(k) }
+    private fun touch(k: Control): Grip? = if (k.button in Btn.RET_DOWN..Btn.RET_UP && cab.maxRetarder > 0) step(k.button == Btn.RET_UP) else if (k.kind == Kind.HOLD && !v.missing(k.button)) v.hold(k.button) else press(k.button) { cab.tap(k) }
+
+    private fun step(up: Boolean): Grip? = if (cab.maxRetarder == 0) v.hold(if (up) Btn.RET_UP else Btn.RET_DOWN) else press(0) { cab.stepRetarder(up) }
 
     private fun control(x: Float, y: Float): Grip? {
         each { k, l, t, w, h -> if (x in l - 4..l + w + 4 && y in t - 4..t + h + 4) return touch(k) }
         if (cab.page == Page.LIGHTS) return if (x >= 708) press(Page.STROBE) { cab.toggle(Page.STROBE) } else if (x < 232) wiper(x - 120, y - 141) else null
+        if (cab.page == Page.BRAKES && x < 232) {
+            if (y < 113) return if (x < 90) step(false) else if (x > 150) step(true) else null
+            val n = cab.maxRetarder; if (n == 0) return null
+            val i = (0..n).find { k -> level(k, n).let { x < it[0] + it[2] + 3 && y < it[1] + it[3] + 3 } } ?: return null
+            val b = Cab.RETARDER_0 + minOf(i, Cab.DIRECT); return press(b) { cab.setRetarder(i) }
+        }
         if (cab.page != Page.MAIN) return null
         return when {
             x < 187 -> (if (y < 181) Btn.PARK else Btn.TRAILER).let { b -> press(b) { cab.toggle(b) } }

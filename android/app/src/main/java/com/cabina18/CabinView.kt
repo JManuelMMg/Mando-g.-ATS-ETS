@@ -14,7 +14,7 @@ import kotlin.math.hypot
 /** Pinta la cabina sobre un lienzo fijo de 915 x 412 y reparte los dedos entre los controles. */
 @SuppressLint("ViewConstructor")
 class CabinView(context: Context, private val cab: Cab, private val onConnectionTap: () -> Unit = {}, private val onChoice: (Choice) -> Unit = {}) : View(context) {
-    enum class Screen { CABIN, DASH, BOXES, MODELS }
+    enum class Screen { CABIN, DASH, BOXES, MODELS, VERSION }
 
     var screen = Screen.CABIN
         set(v) { if (field != v) { dropFingers(); field = v; invalidate() } }
@@ -22,9 +22,13 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     var connected = false
         set(v) { if (field && !v) cab.held.clear(); field = v }
     /** Botones que tiene vJoy; 0 mientras no se sabe. */
-    var buttons = 0
+    var buttons by cab::buttons
     /** Caja cuyos modelos se muestran en la pantalla MODELS. */
     private var family = Box.SEQUENTIAL
+    /** Hoja de la lista de modelos, si no caben en una. */
+    private var sheet = 0
+    /** Caja ya elegida a la que le falta decir su retardador, en la pantalla VERSION. */
+    private var pending: Choice? = null
     /** Aviso corto sobre la pantalla. */
     var notice = ""; private set
     private var noticeEnd = 0L
@@ -35,7 +39,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** Lo que hace un dedo desde que toca hasta que se levanta. */
     internal class Grip(val move: (Float, Float) -> Unit = { _, _ -> }, /** Cuando no se levantó: cambio de página, salida o gesto cancelado. */ val drop: (() -> Unit)? = null, val up: () -> Unit = {})
     private val grips = HashMap<Int, Grip>()
-    private val busy = HashSet<String>()
+    internal val busy = HashSet<String>()
 
     private var scale = 1f; private var ox = 0f; private var oy = 0f
 
@@ -67,7 +71,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     override fun onDraw(c: Canvas) {
         c.drawColor(BACK)
         c.translate(ox, oy); c.scale(scale, scale); c.clipRect(0f, 0f, W, H)
-        when (screen) { Screen.CABIN -> drawCabin(c); Screen.DASH -> dash.draw(c); Screen.BOXES -> drawBoxes(c); Screen.MODELS -> drawModels(c) }
+        when (screen) { Screen.CABIN -> drawCabin(c); Screen.DASH -> dash.draw(c); Screen.BOXES -> drawBoxes(c); Screen.MODELS -> drawModels(c); Screen.VERSION -> drawVersion(c) }
         if (notice != "" && SystemClock.uptimeMillis() < noticeEnd) {
             box(c, 217f, 176f, 697f, 236f, 14f, 0xF017181B.toInt()); frame(c, 217f, 176f, 697f, 236f, 14f, 2f, AMBER)
             text(c, notice, 457f, 206f, 27f, CREAM)
@@ -76,6 +80,10 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     internal fun img(c: Canvas, id: Int, x: Float, y: Float, w: Float, h: Float, paint: Paint = pic) {
         dst.set(x, y, x + w, y + h); c.drawBitmap(bmp(id), null, dst, paint)
+    }
+    /** Texto que se achica hasta caber en [width]. */
+    private fun fitText(c: Canvas, s: String, x: Float, cy: Float, size: Float, width: Float, color: Int, font: Typeface = narrow, align: Paint.Align = Paint.Align.CENTER) {
+        t.typeface = font; t.textSize = size; text(c, s, x, cy, size * minOf(1f, width / t.measureText(s)), color, font, align)
     }
     internal fun text(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, font: Typeface = narrow, align: Paint.Align = Paint.Align.CENTER) {
         t.typeface = font; t.textSize = size; t.color = color; t.textAlign = align
@@ -119,23 +127,47 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         drawWheel(c)
         val m = cab.choice.model
         key(c, 92f, 350f, 68f, "", false, 47f)
-        text(c, m?.brand ?: if (cab.choice.box.isH) "EATON" else "AUTO", 126f, 363f, if (m?.brand == "MAXITORQUE") 13f else 15f, CREAM)
-        // Interruptor de modo: encendido en SECUENCIAL. Las Raiden lo llevan dentro de la placa.
-        if (!raiden) {
+        fitText(c, m?.brand ?: if (cab.choice.box.isH) "EATON" else "AUTO", 126f, 363f, 15f, 60f, CREAM)
+        // Interruptor de modo: encendido en SECUENCIAL. Las de H de varios rangos lo llevan dentro de la placa.
+        if (!modeInside) {
             key(c, 321f, 350f, 76f, "", cab.sequential, 47f)
             text(c, "MODO", 359f, 363f, 15f, if (cab.sequential) INK else CREAM)
             text(c, if (cab.sequential) "SECUENCIAL" else "PALANCA", 359f, 383f, if (cab.sequential) 15f else 18f, if (cab.sequential) INK else AMBER)
         }
-        text(c, m?.number ?: if (cab.choice.box.isH) cab.choice.box.title.takeLast(2) else "R N D", 126f, 383f, 23f, AMBER)
-        val box = cab.choice.box
+        fitText(c, m?.short ?: if (cab.choice.box.isH) cab.choice.box.title.takeLast(2) else "R N D", 126f, 383f, 23f, 60f, AMBER)
+        val box = cab.choice.box; val levels = cab.maxRetarder
+        // Con retardador la placa se achica un poco y deja sitio a sus barras.
+        if (levels > 0) { box(c, 407f, 17f, 738f, 395f, 13f, INK); c.save(); c.translate(PLATE_X, PLATE_Y); c.scale(SMALL, SMALL); c.translate(-PLATE_X, -PLATE_Y) }
         when {
             cab.grid != null -> drawGrid(c, cab.grid!!)
-            raiden -> drawRaidenSimple(c)
+            modeInside -> drawRaidenSimple(c)
             box.isSequence -> if (cab.sequential) drawSimple(c) else drawGears(c)
+            m != null -> drawAutomatic(c, m)
             cab.sequential -> if (box.isH) drawSteps(c) else drawManual(c)
             box.isH -> drawPlate(c)
             else -> drawSelector(c)
         }
+        if (levels > 0) { c.restore(); drawRetarder(c, levels) }
+    }
+
+    /** Retardador en la placa: + y − al lado, y abajo una barra por nivel, con el actual encendido. */
+    private fun drawRetarder(c: Canvas, levels: Int) {
+        for (up in listOf(true, false)) {
+            val top = if (up) 25f else 237f; val on = cab.lit(if (up) Btn.RET_UP else Btn.RET_DOWN) && (if (up) "ret+" else "ret-") in busy
+            key(c, 690f, top, 42f, "", on, 92f); text(c, if (up) "+" else "−", 711f, top + 46, 44f, if (on) INK else CREAM)
+        }
+        text(c, "RETAR-", 711f, 136f, 14f, CREAM); text(c, "DADOR", 711f, 150f, 14f, CREAM)
+        text(c, "${cab.retarder}", 711f, 190f, 58f, if (cab.retarder > 0) AMBER else CREAM); text(c, "DE $levels", 711f, 222f, 14f, DIM)
+        val w = BARS / (levels + 1)
+        for (i in 0..levels) bar(c, 414 + i * w, 339f, w - 4, 50f, i, levels)
+    }
+    /** Una barra de nivel: más alta cuanto más frena. */
+    internal fun bar(c: Canvas, l: Float, top: Float, w: Float, h: Float, i: Int, levels: Int) {
+        val on = i == cab.retarder; val off = missing(Cab.RETARDER_0 + minOf(i, Cab.DIRECT)); val r = minOf(6f, w / 4)
+        box(c, l, top, l + w, top + h, r, 0xFF1F2023.toInt())
+        box(c, l, top + h * .5f * (1 - i.toFloat() / levels), l + w, top + h, r, if (on) AMBER else if (off) 0xFF2B2C2F.toInt() else if (i in 1 until cab.retarder) 0xFF7A5418.toInt() else 0xFF45474C.toInt())
+        frame(c, l, top, l + w, top + h, r, if (on) 2.5f else 1.2f, if (on) AMBER else CHROME)
+        text(c, "$i", l + w / 2, top + h * .74f, minOf(24f, h * .44f, if (i > 9) w * .62f else w), if (on) INK else if (off) Dash.OFF else Color.WHITE, plateFont)
     }
 
     private fun drawPedal(c: Canvas, x: Float, name: String, v: Float, gas: Boolean) {
@@ -250,7 +282,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     // La PC dibuja estas mismas placas, con las mismas medidas, en pc/placas.go.
 
-    private val raiden get() = cab.choice.box == Box.SEQUENTIAL
+    /** La placa lleva dentro el modo PALANCA | SECUENCIAL: las Raiden y las Eaton de Otras. */
+    private val modeInside get() = cab.choice.box.isSequence && cab.choice.model!!.lever
 
     private fun knob(c: Canvas, x: Float, y: Float, r: Float, s: String = "", size: Float = 0f) {
         shadow(c, x, y + r * .18f, r * 1.28f)
@@ -267,7 +300,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         for (sx in listOf(l + 12, r - 12)) for (sy in listOf(top + 12, b - 12)) {
             p.style = Paint.Style.FILL; p.color = 0xFFAEB1B6.toInt(); c.drawCircle(sx, sy, 4.5f, p); box(c, sx - 3.5f, sy - .7f, sx + 3.5f, sy + .7f, 0f, 0xFF3A3C40.toInt())
         }
-        box(c, x - 11, from, x + 11, to, 11f, Color.BLACK); frame(c, x - 11, from, x + 11, to, 11f, 2f, 0xFFC4C7CB.toInt())
+        if (to > from) { box(c, x - 11, from, x + 11, to, 11f, Color.BLACK) }
+        if (to > from) frame(c, x - 11, from, x + 11, to, 11f, 2f, 0xFFC4C7CB.toInt())
     }
     /** Palanca de subir y bajar que vuelve al centro. */
     private fun pusher(c: Canvas, l: Float, top: Float, r: Float, b: Float, cy: Float, travel: Float, radius: Float) {
@@ -321,11 +355,11 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         text(c, "N", (l + r) / 2, (top + b) / 2 - 8, size, INK, plateFont); text(c, hint, (l + r) / 2, b - 12, 15f, INK)
     }
 
-    /** Raiden en PALANCA: placa en H como la de la Eaton 18, con una marcha por rango en cada casilla. */
+    /** Raiden y Eaton de Otras en PALANCA: placa en H como la de la Eaton 18, con una marcha por rango en cada casilla. */
     private fun drawGrid(c: Canvas, g: RangeShifter) {
         val m = cab.choice.model!!; val xs = g.columns.map { GX + it * GW }; val gap = xs[1] - xs[0]
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, m.brand, 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "${m.number} VELOCIDADES", 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
+        text(c, m.brand, 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, if (m.number.all { it.isDigit() }) "${m.number} VELOCIDADES" else m.number, 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
         if (g.ranges == 1) text(c, cab.gear, 670f, 58f, 66f, AMBER)
         else {
             text(c, if (g.waiting) "ESPERA" else "RANGE", 579f, 58f, 12f, if (g.waiting) AMBER else Color.WHITE, plateFont)
@@ -443,6 +477,50 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         number(c, 585f, 27f, 730f, 122f, "AUTOMÁTICA", 78f)
         pusher(c, 585f, 130f, 730f, 386f, 256f, 40f, 44f)
     }
+    /**
+     * Automática con modelo: sus marchas y reversas solo se enseñan, porque cuál lleva puesta lo sabe el juego.
+     * Abajo, el selector R, N, D con + y −; en SECUENCIAL, N y la palanca de subir y bajar.
+     */
+    private fun drawAutomatic(c: Canvas, m: Model) {
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        val seq = cab.sequential; val n = m.groups.size; val h = if (seq) 26f else minOf(40f, 106f / n)
+        fitText(c, m.id, 417f, 34f, 20f, 311f, Color.WHITE, align = Paint.Align.LEFT)
+        val cols = maxOf(m.groups.maxOf { it.second }, 6); val w = 315f / cols; var at = 0; var y = 48f
+        for (i in 0 until n) {
+            val dark = i == 0; val bg = if (dark) Color.BLACK else if (i < n - 1) SILVER else Color.WHITE
+            for (k in 0 until m.groups[i].second) plateCell(c, 415 + k * w, y, w - 3, h - 3, m.forward[at++], bg, if (dark) Color.WHITE else INK)
+            y += h
+        }
+        y += 5
+        text(c, "REVERSA", 417f, y + h / 2 - 1.5f, 15f, DIM, align = Paint.Align.LEFT)
+        val rw = 255f / maxOf(m.reverse.size, 4)
+        // Con una sola reversa sí se sabe cuál es.
+        m.reverse.forEachIndexed { i, g -> val on = m.reverse.size == 1 && cab.gear == "R"; plateCell(c, 475 + i * rw, y, rw - 3, h - 3, g, if (on) AMBER else Color.BLACK, if (on) INK else Color.WHITE) }
+        if (seq) {
+            number(c, 415f, AUTO_T, 585f, 276f, "MARCHA", 72f)
+            neutralKey(c, 415f, 286f, 585f, 383f, 50f, "MANTÉN: EMPAREJAR")
+            pusher(c, 595f, AUTO_T, 730f, 386f, AUTO_Y, 26f, 36f)
+            return
+        }
+        gate(c, 415f, 200f, 600f, 386f, 0f, 0f, 0f)
+        box(c, 431f, 323f, 584f, 345f, 11f, Color.BLACK); frame(c, 431f, 323f, 584f, 345f, 11f, 2f, 0xFFC4C7CB.toInt())
+        "RND".forEachIndexed { i, g ->
+            val x = GATE_X[i]; val on = cab.gear == "$g"
+            tile(c, x - 25, 222f, x + 25, 280f, on, false); text(c, "$g", x, 251f, 38f, if (on) INK else Color.WHITE, plateFont)
+            box(c, x - 1.5f, 283f, x + 1.5f, 321f, 0f, 0xFFC4C7CB.toInt())
+        }
+        knob(c, gateY ?: GATE_X["RND".indexOf(cab.gear).coerceAtLeast(0)], 334f, 33f, cab.gear, 24f)
+        for ((i, name) in listOf("up", "down").withIndex()) {
+            val top = 200f + i * 95; val on = name in busy; val color = if (on) INK else CREAM
+            key(c, 610f, top, 120f, "", on, 88f)
+            text(c, if (i == 0) "+" else "−", 670f, top + 34, 56f, color); text(c, if (i == 0) "SUBIR" else "BAJAR", 670f, top + 72, 17f, color)
+        }
+    }
+    private fun plateCell(c: Canvas, l: Float, top: Float, w: Float, h: Float, s: String, bg: Int, ink: Int) {
+        box(c, l, top, l + w, top + h, 5f, bg); frame(c, l, top, l + w, top + h, 5f, 1.5f, Color.WHITE)
+        fitText(c, s, l + w / 2, top + h / 2, minOf(20f, h * .74f), w - 7, ink, plateFont)
+    }
+
     private fun triangle(c: Canvas, x: Float, y: Float, dir: Int, color: Int, size: Float = 11f) {
         path.rewind(); path.moveTo(x, y + dir * size); path.lineTo(x - size * 1.55f, y - dir * size); path.lineTo(x + size * 1.55f, y - dir * size); path.close()
         p.style = Paint.Style.FILL; p.color = color; c.drawPath(path, p)
@@ -487,8 +565,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             pattern(c, b, x + 14, y + 20)
             text(c, b.title, x + 122, y + 27, 24f, if (on) AMBER else CREAM, align = Paint.Align.LEFT)
             wrap(c, b.examples, x + 122, y + 56, 162f, 17f, DIM)
-            if (on) text(c, "EN USO" + (cab.choice.model?.let { ": ${it.number}" } ?: ""), x + 122, y + 146, 18f, AMBER, align = Paint.Align.LEFT)
-            else if (b.isSequence) text(c, "ELEGIR MODELO", x + 122, y + 146, 18f, CREAM, align = Paint.Align.LEFT)
+            if (on) text(c, "EN USO" + (cab.choice.model?.let { ": ${it.short}" } ?: ""), x + 122, y + 146, 18f, AMBER, align = Paint.Align.LEFT)
+            else if (b.models.isNotEmpty()) text(c, "ELEGIR MODELO", x + 122, y + 146, 18f, CREAM, align = Paint.Align.LEFT)
         }
     }
 
@@ -516,19 +594,42 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         }
     }
 
-    private fun modelCols() = if (family.models.size > 8) 5 else 4
+    /** Modelos de la lista; en la automática, primero la que no dice cuál es. */
+    private fun list(): List<Model?> = if (family == Box.AUTOMATIC) listOf(null) + family.models else family.models
+    private fun modelCols() = if (family == Box.AUTOMATIC) 4 else 5
+    private fun modelRows() = if (family == Box.AUTOMATIC) 5 else (list().size + modelCols() - 1) / modelCols()
+    private fun sheets() = (list().size + modelCols() * modelRows() - 1) / (modelCols() * modelRows())
     private fun modelW() = (891f - (modelCols() - 1) * 8) / modelCols()
+    private fun modelH() = 348f / modelRows()
+    private fun modelAt(i: Int) = list().getOrNull(sheet * modelCols() * modelRows() + i)
 
     private fun drawModels(c: Canvas) {
-        header(c, if (family == Box.SEQUENTIAL) "SECUENCIAL: ELIGE EL MODELO" else "OTRAS: ELIGE EL MODELO")
-        val w = modelW(); val now = if (cab.choice.box == family) cab.choice.model else if (family == Box.SEQUENTIAL) Model.DEFAULT else null
-        family.models.forEachIndexed { i, m ->
-            val x = 12 + (i % modelCols()) * (w + 8); val y = 62 + (i / modelCols()) * 174f; val on = m === now
-            card(c, x, y, w, 166f, on)
-            text(c, m.brand, x + w / 2, y + 28, 20f, DIM); text(c, m.number, x + w / 2, y + 72, 52f, if (on) AMBER else CREAM)
-            text(c, "${m.forward.size} adelante", x + w / 2, y + 115, 19f, CREAM)
-            text(c, if (m.reverse.size == 1) "1 reversa" else "${m.reverse.size} reversas", x + w / 2, y + 139, 19f, CREAM)
+        header(c, "${family.title}: ELIGE EL MODELO")
+        if (sheets() > 1) key(c, 560f, 6f, 190f, "MÁS MODELOS: ${sheet + 1} DE ${sheets()}", false)
+        val w = modelW(); val h = modelH() - 8; val now = if (cab.choice.box == family) cab.choice.model else if (family == Box.SEQUENTIAL) Model.DEFAULT else null
+        for (i in 0 until modelCols() * modelRows()) {
+            val m = modelAt(i) ?: if (i == 0 && sheet == 0 && family == Box.AUTOMATIC) null else break
+            val x = 12 + (i % modelCols()) * (w + 8); val y = 60 + (i / modelCols()) * modelH(); val on = m === now && (m != null || cab.choice.box == family)
+            val cx = x + w / 2; val ink = if (on) AMBER else CREAM
+            card(c, x, y, w, h, on)
+            if (m == null) { fitText(c, "SIN MODELO", cx, y + h * .36f, 23f, w - 16, ink); text(c, "Solo R, N, D, + y −", cx, y + h * .74f, 17f, DIM); continue }
+            val info = "${m.forward.size} adelante · ${m.reverse.size} reversa${if (m.reverse.size == 1) "" else "s"}"
+            if (family == Box.AUTOMATIC) { fitText(c, m.id, cx, y + h * .36f, 23f, w - 16, ink); text(c, info, cx, y + h * .74f, 17f, DIM) }
+            else { text(c, m.brand, cx, y + h * .17f, 19f, DIM); fitText(c, m.number, cx, y + h * .48f, minOf(52f, h * .42f), w - 16, ink); fitText(c, info, cx, y + h * .83f, 18f, w - 16, CREAM) }
         }
+    }
+
+    /** ¿Lleva retardador, y de cuántos niveles? Depende de la versión del camión, y el juego no lo dice. */
+    private fun drawVersion(c: Canvas) {
+        val ch = pending ?: return; val all = ch.retarders.sorted(); val w = (891f - (all.size - 1) * 12) / all.size
+        header(c, if (0 in all) "¿TU CAJA LLEVA RETARDADOR?" else "¿CUÁNTOS NIVELES TIENE EL RETARDADOR?")
+        fitText(c, ch.title, 457f, 92f, 32f, 860f, CREAM)
+        all.forEachIndexed { i, n ->
+            val x = 12 + i * (w + 12); val on = n == cab.levels(ch)
+            card(c, x, 128f, w, 180f, on)
+            text(c, if (n == 0) "NO" else "$n", x + w / 2, 200f, 84f, if (on) AMBER else CREAM); text(c, if (n == 0) "SIN RETARDADOR" else "NIVELES", x + w / 2, 272f, 24f, if (on) AMBER else CREAM)
+        }
+        fitText(c, ch.note, 457f, 346f, 24f, 870f, CREAM); text(c, "Se guarda para esta caja. Para cambiarlo, vuelve a elegirla.", 457f, 382f, 19f, DIM)
     }
 
     internal fun key(c: Canvas, x: Float, y: Float, w: Float, s: String, on: Boolean, h: Float = 46f) {
@@ -550,7 +651,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
                 val i = e.actionIndex
                 val g = when (screen) {
                     Screen.CABIN -> grabCabin(x(i), y(i)); Screen.DASH -> dash.grab(x(i), y(i))
-                    Screen.BOXES -> grabBoxes(x(i), y(i)); Screen.MODELS -> grabModels(x(i), y(i))
+                    Screen.BOXES -> grabBoxes(x(i), y(i)); Screen.MODELS -> grabModels(x(i), y(i)); Screen.VERSION -> grabVersion(x(i), y(i))
                 }
                 if (g != null) grips[e.getPointerId(i)] = g
             }
@@ -582,12 +683,14 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     internal fun say(s: String) { notice = s; noticeEnd = SystemClock.uptimeMillis() + 2500; invalidate() }
     /** Vuelve una pantalla atrás en la elección de caja; false si no estaba ahí. */
     fun back(): Boolean {
-        screen = when (screen) { Screen.BOXES -> Screen.CABIN; Screen.MODELS -> Screen.BOXES; else -> return false }
+        screen = when (screen) { Screen.BOXES -> Screen.CABIN; Screen.MODELS -> Screen.BOXES; Screen.VERSION -> if (pending?.model == null) Screen.BOXES else Screen.MODELS; else -> return false }
         return true
     }
     private fun openBoxes() { val why = cab.blocked(); if (why != null) say(why) else screen = Screen.BOXES }
-    private fun choose(new: Choice) {
-        val why = cab.choose(new)
+    /** Si el retardador depende de la versión, antes lo pregunta. */
+    private fun choose(new: Choice) { if (new.retarders.size > 1) { pending = new; screen = Screen.VERSION } else finish(new, new.retarders[0]) }
+    private fun finish(new: Choice, retarder: Int) {
+        val why = cab.choose(new, retarder)
         if (why != null) return say(why)
         onChoice(new); screen = Screen.CABIN
     }
@@ -595,13 +698,18 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     private fun grabBoxes(x: Float, y: Float): Grip? {
         if (y < 58) return if (x > 740) tap { back() } else null
         val b = Box.entries[((y - 58) / 174).toInt().coerceIn(0, 1) * 3 + ((x - 9) / 299).toInt().coerceIn(0, 2)]
-        return tap { if (b.isSequence) { family = b; screen = Screen.MODELS } else choose(Choice(b)) }
+        return tap { if (b.models.isNotEmpty()) { family = b; sheet = 0; screen = Screen.MODELS } else choose(Choice(b)) }
     }
     private fun grabModels(x: Float, y: Float): Grip? {
-        if (y < 58) return if (x > 740) tap { back() } else null
-        val i = ((y - 58) / 174).toInt().coerceIn(0, 1) * modelCols() + ((x - 8) / (modelW() + 8)).toInt().coerceIn(0, modelCols() - 1)
-        val m = family.models.getOrNull(i) ?: return null
-        return tap { choose(Choice(family, m)) }
+        if (y < 56) return if (x > 755) tap { back() } else if (x > 555 && sheets() > 1) tap { sheet = (sheet + 1) % sheets() } else null
+        val i = ((y - 56) / modelH()).toInt().coerceIn(0, modelRows() - 1) * modelCols() + ((x - 8) / (modelW() + 8)).toInt().coerceIn(0, modelCols() - 1)
+        if (i >= list().size - sheet * modelCols() * modelRows()) return null
+        return tap { choose(Choice(family, modelAt(i))) }
+    }
+    private fun grabVersion(x: Float, y: Float): Grip? {
+        if (y < 56) return if (x > 740) tap { back() } else null
+        val ch = pending ?: return null; val all = ch.retarders.sorted()
+        return if (y in 122f..314f) tap { finish(ch, all[((x - 6) / (903f / all.size)).toInt().coerceIn(0, all.size - 1)]) } else null
     }
 
     private fun toggleMode() { val why = cab.toggleMode(); if (why != null) say(why) else onChoice(cab.choice) }
@@ -609,23 +717,24 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** Subir y bajar. Tocar una marcha de la placa no hace nada: el juego cambia de una en una. */
     private fun grabStepped(x: Float, y: Float): Grip? {
         val simple = cab.sequential && cab.choice.box.isSequence
-        val cy = if (raiden) 182f else if (simple) 206f else 256f; val travel = if (raiden) 58f else if (simple) 74f else 40f
+        val auto = automatic != null
+        val cy = if (modeInside) 182f else if (simple) 206f else if (auto) AUTO_Y else 256f; val travel = if (modeInside) 58f else if (simple) 74f else if (auto) 26f else 40f
         return when {
-            raiden && y >= 345 -> grabMode(x)
-            if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
+            modeInside && y >= 345 -> grabMode(x)
+            if (simple) x >= 595 else if (auto) x >= 590 && y >= AUTO_T - 6 else x >= 581 && y >= 126 -> own("lever") {
                 val mv = { _: Float, py: Float ->
                     val d = cab.lever.move((py - cy) / travel)
                     if (d != 0) { val before = cab.gear; cab.shift(d > 0); if (cab.gear != before || before == "M") tick() }
                 }
                 mv(x, y); Grip(mv) { cab.lever.release() }
             }
-            if (simple) y >= (if (raiden) 187 else 203) else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
+            if (simple) y >= (if (modeInside) 187 else 203) else if (auto) y >= 281 && x < 590 else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
                 own("neutral") { tick(); cab.neutral(); postDelayed(resync, 600); Grip(up = { removeCallbacks(resync) }) }
             else -> null
         }
     }
     private fun grabMode(x: Float): Grip? = if ((x >= 572) != cab.sequential) tap(::toggleMode) else null
-    /** La H de las Raiden. Dejar el dedo quieto en neutral empareja, como mantener N. */
+    /** La H de las Raiden y las Eaton de Otras. Dejar el dedo quieto en neutral empareja, como mantener N. */
     private fun grabGrid(g: RangeShifter, x: Float, y: Float): Grip? = when {
         y >= 345 -> grabMode(x)
         y < 98 -> if (x >= 560 && g.ranges > 1) tap { g.changeRange(y < 58) } else null
@@ -641,7 +750,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             g.grab((x - GX) / GW); Grip(mv) { removeCallbacks(resync); g.release(); cab.followGrid() }
         }
     }
-    private fun grabSelector(x: Float, y: Float): Grip? =
+    private val automatic get() = cab.choice.model?.takeIf { cab.choice.box == Box.AUTOMATIC }
+    private fun grabSelector(x: Float, y: Float): Grip? = if (automatic != null) grabShort(x, y) else
         if (x < 595) own("gate") {
             val first = cab.gear; var moved = false
             val mv = { _: Float, py: Float ->
@@ -654,17 +764,44 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         }
         else (y < 204).let { up -> own(if (up) "up" else "down") { tick(); cab.manual(up); Grip() } }
 
-    private fun grabCabin(x: Float, y: Float): Grip? = when {
-        x < 87 -> pedal("clutch", false, y) { cab.clutch = it }
-        x >= 828 -> pedal("gas", true, y) { cab.gas = it }
-        x >= 748 -> pedal("brake", false, y) { cab.brake = it }
-        x < 165 && y > 345 -> tap(::openBoxes)
-        !raiden && x in 317f..400f && y > 345 -> tap(::toggleMode)
-        x >= 400 && cab.grid != null -> grabGrid(cab.grid!!, x, y)
-        x >= 400 && cab.stepped -> grabStepped(x, y)
-        x >= 400 && !cab.choice.box.isH -> grabSelector(x, y)
-        x >= 400 && y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }
-        x >= 400 -> own("lever") {
+    /** El selector acostado de la automática con modelo. */
+    private fun grabShort(x: Float, y: Float): Grip? = when {
+        y < 194 -> null
+        x < 605 -> own("gate") {
+            val first = cab.gear; var moved = false
+            val mv = { px: Float, _: Float ->
+                gateY = px.coerceIn(GATE_X[0], GATE_X[2])
+                val to = if (px < 478) "R" else if (px < 537) "N" else "D"
+                if (to != cab.gear) { moved = true; tick(); cab.select(to) }
+            }
+            mv(x, y); Grip(mv) { gateY = null; if (!moved) cab.select(first) }
+        }
+        else -> (y < 291).let { up -> own(if (up) "up" else "down") { tick(); cab.manual(up); Grip() } }
+    }
+
+    /** Un nivel más o menos. */
+    internal fun stepRetarder(up: Boolean): Grip? = own(if (up) "ret+" else "ret-") { tick(); cab.stepRetarder(up); Grip() }
+    internal fun pickRetarder(n: Int): Grip? {
+        val b = Cab.RETARDER_0 + minOf(n, Cab.DIRECT)
+        if (missing(b)) { say("vJoy no tiene el botón $b: pon 128"); return null }
+        return tap { cab.setRetarder(n) }
+    }
+
+    private fun grabPlate(x: Float, y: Float): Grip? {
+        if (cab.maxRetarder == 0) return grabLever(x, y)
+        if (y >= 336) return pickRetarder(((x - 412) / (BARS / (cab.maxRetarder + 1))).toInt().coerceIn(0, cab.maxRetarder))
+        if (x >= 687) return stepRetarder(y < 180)
+        fun px(a: Float) = PLATE_X + (a - PLATE_X) / SMALL
+        fun py(a: Float) = PLATE_Y + (a - PLATE_Y) / SMALL
+        val g = grabLever(px(x), py(y)) ?: return null
+        return Grip({ a, b -> g.move(px(a), py(b)) }, g.drop, g.up)
+    }
+    private fun grabLever(x: Float, y: Float): Grip? = when {
+        cab.grid != null -> grabGrid(cab.grid!!, x, y)
+        cab.stepped -> grabStepped(x, y)
+        !cab.choice.box.isH -> grabSelector(x, y)
+        y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }
+        else -> own("lever") {
             val mv = { px: Float, py: Float ->
                 val before = cab.shifter.slot
                 cab.shifter.move((px - GX) / GW, (py - GT) / GH)
@@ -672,6 +809,15 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             }
             mv(x, y); Grip(mv) { cab.shifter.release() }
         }
+    }
+
+    private fun grabCabin(x: Float, y: Float): Grip? = when {
+        x < 87 -> pedal("clutch", false, y) { cab.clutch = it }
+        x >= 828 -> pedal("gas", true, y) { cab.gas = it }
+        x >= 748 -> pedal("brake", false, y) { cab.brake = it }
+        x < 165 && y > 345 -> tap(::openBoxes)
+        !modeInside && x in 317f..400f && y > 345 -> tap(::toggleMode)
+        x >= 400 -> grabPlate(x, y)
         y < 66 -> when {
             x < 157 -> tap { cab.turnSignal(Btn.LEFT) }
             x < 261 -> tap(onConnectionTap)
@@ -694,7 +840,11 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         private const val CELL_TOP = GT + .125f * GH; private const val CELL_BOTTOM = GT + .875f * GH
         private const val SILVER = 0xFFB4B7BC.toInt(); private const val GAP = 0xFF303236.toInt()
         private const val GRID_T = 101f; private const val GRID_H = 242f; private const val GRID_Y = 222f; private const val GRID_TOP = 138f; private const val GRID_BOTTOM = 306f
-        private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f)
+        private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f); private val GATE_X = listOf(449f, 507.5f, 566f)
+        /** Placa con retardador: esquina, tamaño y ancho de sus barras. */
+        private const val PLATE_X = 407f; private const val PLATE_Y = 17f; private const val SMALL = .836f; private const val BARS = 321f
+        /** Mando de la automática con modelo en SECUENCIAL: dónde empieza y el centro de la palanca. */
+        private const val AUTO_T = 164f; private const val AUTO_Y = 275f
         internal const val CHROME = 0xFF8B8E93.toInt()
         private const val BACK = 0xFF1A0D08.toInt(); internal const val INK = 0xFF0B0B0C.toInt(); internal const val CREAM = 0xFFF6EFE4.toInt()
         internal const val AMBER = 0xFFFFB640.toInt(); internal const val DIM = 0xFFA9ABAF.toInt(); private const val GREEN = 0xFF5DFF97.toInt(); private const val RED = 0xFFFF4A3D.toInt()

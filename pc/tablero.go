@@ -28,6 +28,9 @@ func (s *scene) dash(v Look) {
 	} else {
 		s.pic("bg3.webp", 0, 0, sceneW, tabsY)
 	}
+	if n == pageBrakes {
+		s.retarderPanel(v)
+	}
 	if n == pageLights {
 		s.metal(12, 7, 228, 351)
 		s.wiperKnob(v, 120, 137)
@@ -145,6 +148,32 @@ func (s *scene) wiperKnob(v Look, x, y float64) {
 		}
 	}
 	s.fill(p, solid(amber))
+}
+
+// retarderPanel es el retardador en FRENOS Y EJES, con el mismo nivel que la placa.
+func (s *scene) retarderPanel(v Look) {
+	s.metal(12, 7, 228, 351)
+	s.text("RETARDADOR", 120, 27, 20, cream, s.narrow, center)
+	s.key(22, 44, 62, 62, "−", 44, v.Lit.has(24))
+	s.key(156, 44, 62, 62, "+", 44, v.Lit.has(25))
+	n := int(v.MaxRet)
+	if n == 0 {
+		if v.Full {
+			s.text("La caja elegida no", 120, 150, 20, cream, s.narrow, center)
+			s.text("lleva retardador.", 120, 176, 20, cream, s.narrow, center)
+		}
+		return
+	}
+	s.text(fmt.Sprint(v.Retarder), 120, 70, 58, pick(n > 0 && v.Retarder > 0, amber, cream), s.narrow, center)
+	s.text(fmt.Sprint("DE ", n), 120, 104, 15, dim, s.narrow, center)
+	cols := 2
+	if n > 5 {
+		cols = 3
+	}
+	w, h := 200/float64(cols), 228/float64((n+cols)/cols)
+	for i := range n + 1 {
+		s.bar(v, 22+float64(i%cols)*w, 120+float64(i/cols)*h, w-5, h-6, i)
+	}
 }
 
 func (s *scene) mainPage(v Look) {

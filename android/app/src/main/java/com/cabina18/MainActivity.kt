@@ -24,8 +24,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        cab = Cab(Choice.load(prefs.getString("caja", null)), Modes.load(prefs.getString("modos", null)))
-        view = CabinView(this, cab, ::askConnection) { prefs.edit().putString("caja", it.save()).putString("modos", Modes.save(cab.modes)).apply() }
+        cab = Cab(Choice.load(prefs.getString("caja", null)), Modes.load(prefs.getString("modos", null)), Versions.load(prefs.getString("retardadores", null)))
+        view = CabinView(this, cab, ::askConnection) { prefs.edit().putString("caja", it.save()).putString("modos", Modes.save(cab.modes)).putString("retardadores", Versions.save(cab.versions)).apply() }
         setContentView(view)
     }
 

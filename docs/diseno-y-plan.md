@@ -46,6 +46,13 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 
 **Protocolo, versión 4 (59 bytes):** `C18` y 4; seq u32; los cuatro ejes u16; 128 botones en cuatro u32 (el primero, 1 a 32); 128 luces encendidas en pantalla en otros cuatro; y un byte para cada uno: caja, modelo, modo, nivel del retardador, su máximo, página del tablero (0 a 5) y nivel del freno de motor; al final, la marcha en 4 bytes. Las luces, los niveles y la página son para la ventana: el mando no los usa. La PC confirma con `C18OK` y un byte más, los botones que tiene vJoy (32 a 128); a las versiones 1 a 3 les contesta `C18OK` a secas, como antes.
 
+## Retardador y placas por modelo (versión 1.6)
+- **Una sola tabla:** `TABLE` en `Gearbox.kt` y `table` en `pc/modelos.go` son el mismo texto (lo comprueba `TestModelsMatchApp`): marca, nombre, marchas por grupo, reversas, niveles de retardador y nota. Los modelos nuevos van siempre al final de su lista, porque el orden viaja en el paquete.
+- **Automática:** el modelo es opcional (0 = sin modelo). Sus marchas solo se enseñan; la marcha que viaja es R, N, D o M.
+- **Nivel del retardador:** `Cab.setRetarder` manda 45 a 50 para 0 a 5, y desde el 5 los pulsos del 25 que falten; para bajar hasta el 6 o más, pulsos del 24. Van en su propia fila, de uno en uno, aparte de la de los cambios. Al cambiar de caja manda el 45. Si vJoy no tiene el 45, baja con el 24.
+- **Versión:** si la tabla da varios niveles, el selector pregunta y lo guarda por caja (preferencia `retardadores`). El primer número de la lista es el de fábrica.
+- **Dibujo:** con retardador, la placa entera se achica a 0,836 desde su esquina y el − y el + van a su derecha; las barras, debajo.
+
 **Prueba cruzada:** `GearboxTest.kt` escribe `android/app/build/paquetes.bin` con un paquete por marcha de cada caja y modo. `PAQUETES=ruta go test ./...` comprueba que la PC los acepte todos.
 
 ## Ventana de la PC

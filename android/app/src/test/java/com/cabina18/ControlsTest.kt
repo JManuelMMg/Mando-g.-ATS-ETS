@@ -9,7 +9,7 @@ class ControlsTest {
     private fun shift(x: Float, y: Float) { s.move(s.x, .5f); s.move(x, .5f); s.move(x, y); s.release() }
 
     @Test fun `todas las marchas de la placa`() {
-        val low = mapOf((.18f to .1f) to "R·L", (.18f to .9f) to "LO·L", (.5f to .1f) to "1L", (.5f to .9f) to "2L", (.82f to .1f) to "3L", (.82f to .9f) to "4L")
+        val low = mapOf((.18f to .1f) to "R1L", (.18f to .9f) to "LO·L", (.5f to .1f) to "1L", (.5f to .9f) to "2L", (.82f to .1f) to "3L", (.82f to .9f) to "4L")
         low.forEach { (p, g) -> shift(p.first, p.second); assertEquals(g, s.gear) }
         s.toggleRange(); s.toggleSplit()
         val high = mapOf((.5f to .1f) to "5H", (.5f to .9f) to "6H", (.82f to .1f) to "7H", (.82f to .9f) to "8H")

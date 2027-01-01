@@ -1,20 +1,31 @@
 package com.cabina18
 
 /** Estado de toda la cabina, sin nada de Android: lo que se pinta y lo que se envía. */
-class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
+class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), versions: Map<String, Int> = emptyMap()) {
     var choice = choice; private set
     private val sequentialBoxes = modes.toMutableSet()
     /** Cajas que van en modo SECUENCIAL, para guardarlas. */
     val modes: Set<Box> get() = sequentialBoxes
+    private val levels = versions.toMutableMap()
+    /** Niveles de retardador de cada caja, para guardarlos. */
+    val versions: Map<String, Int> get() = levels
     /** La caja actual está en modo SECUENCIAL. */
     val sequential get() = choice.box in sequentialBoxes
     /** Se maneja subiendo y bajando: las cajas 1 y 6 siempre, las demás en SECUENCIAL. */
     val stepped get() = (sequential || choice.box.isSequence) && grid == null
     var shifter = Shifter(choice.box); private set
     private var sequence = newSequence()
-    /** Palanca en H de las Raiden en modo PALANCA; null en las demás. */
+    /** Palanca en H de varios rangos, de las Raiden y las Eaton de Otras, en modo PALANCA; null en las demás. */
     var grid = newGrid(); private set
     private var selector = "N"
+    /** Botones que tiene vJoy; 0 mientras no se sabe. */
+    var buttons = 0
+    /** Nivel del retardador. Es un cálculo propio, como la marcha. */
+    var retarder = 0; private set
+    /** Cuántos niveles tiene el de esta caja; 0 si no lleva. */
+    val maxRetarder get() = levels(choice)
+    private val retarderQueue = ArrayDeque<Int>()
+    private val retarderPulse = Pulses()
     val lever = PushLever()
     val wheel = Wheel()
     val pulses = Pulses()
@@ -42,8 +53,8 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
         else -> selector
     }
 
-    private fun newGrid() = if (choice.box == Box.SEQUENTIAL && !sequential) RangeShifter(choice.model!!) else null
-    private fun newSequence() = (choice.model?.let { it.forward to it.reverse } ?: if (sequential) choice.box.steps else null)?.let { Sequence(it.first, it.second) }
+    private fun newGrid() = if (choice.box.isSequence && choice.model!!.lever && !sequential) RangeShifter(choice.model!!) else null
+    private fun newSequence() = (choice.model?.takeIf { choice.box.isSequence }?.let { it.forward to it.reverse } ?: if (sequential) choice.box.steps else null)?.let { Sequence(it.first, it.second) }
 
     /** Por qué no se puede cambiar de caja o de modo ahora, o null si se puede. */
     fun blocked(what: String = "caja"): String? = when {
@@ -53,10 +64,36 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     }
 
     /** Cambia de caja y deja todo suelto y en neutral. Devuelve el motivo si no se puede. */
-    fun choose(new: Choice): String? {
+    fun choose(new: Choice, retarder: Int = levels(new)): String? {
         blocked()?.let { return it }
-        choice = new; reset()
+        if (new.retarders.size > 1) levels[new.save()] = retarder
+        val was = this.retarder
+        choice = new; this.retarder = 0; reset()
+        retarderQueue.clear(); retarderPulse.clear()
+        // El camión se queda sin retardador puesto: directo al 0 o, si vJoy no tiene ese botón, bajando.
+        if (was > 0) { if (buttons in 1 until RETARDER_0) repeat(was) { retarderQueue.add(Btn.RET_DOWN) } else retarderQueue.add(RETARDER_0) }
         return null
+    }
+    fun levels(c: Choice) = levels[c.save()]?.takeIf { it in c.retarders } ?: c.retarders[0]
+
+    /**
+     * Pone un nivel. Del 0 al 5 hay un botón para cada uno; los de más arriba se alcanzan subiendo desde el 5.
+     * Van de a uno y en orden, para que el juego no los mezcle.
+     */
+    fun setRetarder(level: Int) {
+        val to = level.coerceIn(0, maxRetarder)
+        if (to <= DIRECT) { retarderQueue.clear(); retarderQueue.add(RETARDER_0 + to) }
+        else {
+            if (retarder < DIRECT) { retarderQueue.clear(); retarderQueue.add(RETARDER_0 + DIRECT); retarder = DIRECT }
+            repeat(kotlin.math.abs(to - retarder)) { retarderQueue.add(if (to > retarder) Btn.RET_UP else Btn.RET_DOWN) }
+        }
+        retarder = to
+    }
+    /** Un nivel más o uno menos; en los topes no manda nada. */
+    fun stepRetarder(up: Boolean) {
+        val to = retarder + if (up) 1 else -1
+        if (to !in 0..maxRetarder) return
+        retarderQueue.add(if (up) Btn.RET_UP else Btn.RET_DOWN); retarder = to
     }
 
     /** Pasa la caja actual de PALANCA a SECUENCIAL o al revés, con la misma regla. */
@@ -123,6 +160,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
         if (signal != 0) add(signal)
         if (camera != 0) add(camera)
         if (lights != 0) add(Btn.LIGHTS)
+        if (retarder > 0) add(Btn.RET_UP)
         add(Page.WIPER_OFF + wipers); add(Page.LIGHTS_OFF + lights)
     }
     fun turnSignal(button: Int) { signal = if (signal == button) 0 else button; pulses.press(button) }
@@ -141,15 +179,21 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     fun frame(ms: Int): ByteArray {
         wheel.tick(ms / 1000f)
         if (!shiftPulse.busy) shifts.removeFirstOrNull()?.let { shiftPulse.press(it) }
-        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)))
+        if (!retarderPulse.busy) retarderQueue.removeFirstOrNull()?.let { retarderPulse.press(it) }
+        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)).add(retarderPulse.tick(ms)))
     }
 
     /** Último paquete antes de pausar. Un pulso a medias ya llegó a la PC: no se repite al volver. */
-    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish().add(shiftPulse.finish())) }
+    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish().add(shiftPulse.finish()).add(retarderPulse.finish())) }
 
     private fun packet(pressed: Mask): ByteArray {
         if (choice.box.isH && !sequential) pressed.words[0] = pressed.words[0] or shifter.buttons()
         held.forEach(pressed::add)
-        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, stay(), choice.box.id, choice.modelNumber, sequential, 0, 0, page.ordinal, jake, gear)
+        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, stay(), choice.box.id, choice.modelNumber, sequential, retarder, maxRetarder, page.ordinal, jake, gear)
+    }
+
+    companion object {
+        /** Botones 45 a 50: niveles 0 a 5. */
+        const val RETARDER_0 = 45; const val DIRECT = 5
     }
 }

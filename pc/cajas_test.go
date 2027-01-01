@@ -6,6 +6,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -131,8 +133,9 @@ func TestVersion3Fields(t *testing.T) {
 	for name, b := range map[string][]byte{
 		"corto": pkt3(1, 0, 1, 8, 0, "N")[:26], "largo": append(pkt3(1, 0, 1, 8, 0, "N"), 0),
 		"caja 0": pkt3(1, 0, 0, 0, 0, "N"), "caja 7": pkt3(1, 0, 7, 0, 0, "N"),
-		"sin modelo": pkt3(1, 0, 1, 0, 0, "N"), "modelo 10 de Raiden": pkt3(1, 0, 1, 10, 0, "N"), "modelo 8 de otras": pkt3(1, 0, 6, 8, 0, "N"),
-		"modelo en una H": pkt3(1, 0, 5, 1, 0, "N"), "modo 2": pkt3(1, 0, 1, 8, 2, "N"),
+		"sin modelo": pkt3(1, 0, 1, 0, 0, "N"), "modelo 11 de Raiden": pkt3(1, 0, 1, 11, 0, "N"), "modelo 15 de otras": pkt3(1, 0, 6, 15, 0, "N"), "modelo 35 de automática": pkt3(1, 0, 2, 35, 0, "N"),
+		"número en la automática": pkt3(1, 0, 2, 1, 0, "4"),
+		"modelo en una H":         pkt3(1, 0, 5, 1, 0, "N"), "modo 2": pkt3(1, 0, 1, 8, 2, "N"),
 		"sin marcha": pkt3(1, 0, 1, 8, 0, ""), "L22 en la de 21": pkt3(1, 0, 1, 8, 0, "L22"), "M en palanca": pkt3(1, 0, 2, 0, 0, "M"),
 		"D en secuencial": pkt3(1, 0, 2, 0, 1, "D"), "marcha 11 en la de 10": pkt3(1, 0, 3, 0, 0, "11"), "LO·L en secuencial": pkt3(1, 0, 5, 0, 1, "LO·L"),
 	} {
@@ -156,6 +159,11 @@ func TestVersion3Fields(t *testing.T) {
 			if n != len(m.forward) {
 				t.Error("los grupos no cubren", m.id())
 			}
+			if box == automatic {
+				good(box, byte(i+1), 0, "R", "D")
+				good(box, byte(i+1), 1, "M")
+				continue
+			}
 			good(box, byte(i+1), 0, append(m.forward, m.reverse...)...)
 			good(box, byte(i+1), 1, append(m.forward, m.reverse...)...)
 		}
@@ -174,13 +182,14 @@ func TestVersion3Fields(t *testing.T) {
 func TestScenePlates(t *testing.T) {
 	s, now, first := newScene(.75), time.Now(), map[string][]byte{}
 	shot := func(st State) {
+		st.Full = true
 		p := &Panel{}
 		p.setReady("vJoy listo")
 		p.setPhone("192.168.1.35")
 		st.Wheel = 32768
 		p.set(st, now)
 		s.paint(Look{View: p.View(now)})
-		name := fmt.Sprintf("placa-%d-%d-%v", st.Box, st.Model, st.Sequential)
+		name := fmt.Sprintf("placa-%d-%d-%v-%d", st.Box, st.Model, st.Sequential, st.MaxRet)
 		if st.Seq == 1 {
 			name += "-L1"
 		}
@@ -214,10 +223,76 @@ func TestScenePlates(t *testing.T) {
 					shot(State{Box: box, Model: uint8(i + 1), Sequential: seq, Gear: m.forward[len(m.forward)*3/7-1]})
 				}
 			}
+			for i := range models[automatic] { // cada nivel de retardador que puede traer
+				for _, n := range levels(automatic, i) {
+					shot(State{Box: automatic, Model: uint8(i + 1), Sequential: seq, Gear: map[bool]string{true: "M", false: "D"}[seq], MaxRet: n, Retarder: n / 2})
+				}
+			}
+			for _, box := range []uint8{sequential, other} {
+				for i, m := range models[box] {
+					if l := levels(box, i); l[len(l)-1]+l[0] > 0 {
+						shot(State{Box: box, Model: uint8(i + 1), Sequential: seq, Gear: m.reverse[0], MaxRet: max(l[0], l[len(l)-1]), Retarder: 2})
+					}
+				}
+			}
 			shot(State{Box: automatic, Sequential: seq, Gear: map[bool]string{true: "M", false: "D"}[seq], Buttons: bits(32)})
 		}
 		for box, g := range map[uint8]string{eaton10: "9", eaton13: "7H", eaton18: "R2L"} {
 			shot(State{Box: box, Sequential: true, Gear: g, Buttons: bits(31)})
+			shot(State{Box: box, Sequential: true, Gear: g, Buttons: bits(31), MaxRet: 3, Retarder: 1})
+			shot(State{Box: box, Gear: g, Buttons: bits(3, 7, 8), MaxRet: 3, Retarder: 3})
+		}
+	}
+}
+
+// levels son los niveles de retardador que puede traer un modelo, según la tabla.
+func levels(box uint8, i int) (out []uint8) {
+	part := strings.Split(table, "\n# ")[map[uint8]int{sequential: 1, automatic: 2, other: 3}[box]]
+	for _, n := range strings.Split(strings.Split(strings.Split(part, "\n")[i+1], "|")[4], ",") {
+		v, _ := strconv.Atoi(n)
+		out = append(out, uint8(v))
+	}
+	return
+}
+
+// La tabla de modelos es la misma de la app: su orden viaja en el paquete.
+func TestModelsMatchApp(t *testing.T) {
+	src, err := os.ReadFile("../android/app/src/main/java/com/cabina18/Gearbox.kt")
+	if err != nil {
+		t.Skip("sin el código de la app")
+	}
+	if app := strings.Split(string(src), `"""`)[1]; app != table {
+		t.Error("la tabla de modelos no es igual a la de la app")
+	}
+	if a, b, c := len(models[sequential]), len(models[automatic]), len(models[other]); a != 10 || b != 34 || c != 14 {
+		t.Error(a, b, c)
+	}
+}
+
+// Las H de las Eaton de Otras, casilla por casilla, iguales a PlatesTest.kt.
+func TestEatonGrids(t *testing.T) {
+	for i, want := range map[int]string{0: "RH/RL /L 5/1 6/2 7/3 8/4", 1: "R3/R2/R1 5/1/LL1 6/2/L 7/3/LL2 8/4/",
+		2: "RH/RL/RDR 6/2/DR1 7/DR5/DR2 8/3/DR3 9/4/1 10/5/DR4", 7: "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/"} {
+		var all []string
+		for _, c := range models[other][i].grid() {
+			all = append(all, strings.Join(c, "/"))
+		}
+		if got := strings.Join(all, " "); got != want {
+			t.Errorf("%s: %s", models[other][i].id(), got)
+		}
+	}
+}
+
+// El nivel no puede pasar del máximo.
+func TestRetarderLimits(t *testing.T) {
+	for _, c := range []struct {
+		level, max byte
+		ok         bool
+	}{{0, 0, true}, {5, 5, true}, {10, 10, true}, {1, 0, false}, {6, 5, false}, {3, 11, false}} {
+		b := pkt4(1, mask{}, mask{})
+		b[51], b[52] = c.level, c.max
+		if _, err := decode(b); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
 		}
 	}
 }

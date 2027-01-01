@@ -84,10 +84,9 @@ func decode(b []byte) (State, error) {
 func (s *State) gearbox(box, model, mode byte, text []byte) bool {
 	g, ok := gearText(text)
 	s.Box, s.Model, s.Sequential, s.Gear = box, model, mode == 1, g
-	// Las cajas 1 y 6 llevan modelo; las demás, 0.
-	return ok && box >= sequential && box <= other && mode <= 1 &&
-		(modelOf(box, model) != nil) == (len(models[box]) > 0) && (len(models[box]) > 0 || model == 0) &&
-		validGear(box, model, s.Sequential, g)
+	// Las cajas 1 y 6 llevan modelo, la automática puede llevarlo y las H no tienen.
+	known := modelOf(box, model) != nil || model == 0 && box != sequential && box != other
+	return ok && box >= sequential && box <= other && mode <= 1 && known && validGear(box, model, s.Sequential, g)
 }
 
 // pageCount son las páginas del tablero, las mismas de Pages.kt.

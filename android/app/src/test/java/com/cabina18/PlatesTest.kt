@@ -29,7 +29,12 @@ class PlatesTest {
         v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
         k = minOf(w / 915f, h / 412f); oy = (h - 412 * k) / 2
     }
-    private fun touch(a: Int, x: Float, y: Float) { v.onTouchEvent(MotionEvent.obtain(0, 0, a, x * k, y * k + oy, 0)) }
+    /** Las medidas son las de la placa entera; con retardador se dibuja más chica. */
+    private fun touch(a: Int, x0: Float, y0: Float) {
+        val c = CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(v) as Cab; val small = c.maxRetarder > 0 && x0 > 406
+        val x = if (small) 407 + (x0 - 407) * .836f else x0; val y = if (small) 17 + (y0 - 17) * .836f else y0
+        v.onTouchEvent(MotionEvent.obtain(0, 0, a, x * k, y * k + oy, 0))
+    }
     private fun tap(x: Float, y: Float) { touch(MotionEvent.ACTION_DOWN, x, y); touch(MotionEvent.ACTION_UP, x, y) }
     private fun shot(name: String) {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
@@ -42,14 +47,14 @@ class PlatesTest {
         touch(MotionEvent.ACTION_DOWN, 408 + g.x * 329, 101 + g.y * 242); touch(MotionEvent.ACTION_MOVE, 408 + g.x * 329, 222f)
         touch(MotionEvent.ACTION_MOVE, x, 222f); touch(MotionEvent.ACTION_MOVE, x, end); touch(MotionEvent.ACTION_UP, x, end)
     }
-    private fun all() = Box.entries.flatMap { b -> if (b.isSequence) b.models.map { Choice(b, it) } else listOf(Choice(b)) }
-    private fun name(c: Choice) = if (c.model == null) "${c.box.id}" else "${c.box.id}-${c.model!!.id.replace(' ', '-').lowercase()}"
+    private fun all() = Box.entries.flatMap { b -> b.models.map { Choice(b, it) } + if (b.isSequence) emptyList() else listOf(Choice(b)) }
+    private fun name(c: Choice) = if (c.model == null) "${c.box.id}" else "${c.box.id}-${c.model!!.id.replace(Regex("[^A-Za-z0-9]+"), "-").lowercase()}"
 
     @Test fun `capturas de todas las cajas en los dos modos`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); show(c)
-            if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(690f, 140f) } }
-            else if (ch.box == Box.AUTOMATIC) tap(465f, 326f)
+            if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(680f, if (ch.box == Box.AUTOMATIC && ch.model != null) 235f else 140f) } }
+            else if (ch.box == Box.AUTOMATIC) if (ch.model == null) tap(465f, 326f) else tap(566f, 250f)
             else if (c.grid != null) { tap(637f, 40f); gear(4); assertNotEquals("N", c.gear) }
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
@@ -89,9 +94,9 @@ class PlatesTest {
         repeat(3) { tap(637f, 80f) }; gear(1); assertEquals("RL", c.gear); assertEquals(listOf(n, down), presses(c))
         tap(637f, 40f); gear(1); assertEquals("RH", c.gear); assertEquals(listOf(down), presses(c))
     }
-    @Test fun `en la H de cada Raiden se llega a todas las marchas`() {
-        for (m in Model.RAIDEN) for (range in m.groups.indices) {
-            val c = Cab(Choice(Box.SEQUENTIAL, m)); show(c); val seen = mutableListOf<String>()
+    @Test fun `en la H de cada Raiden y Eaton se llega a todas las marchas`() {
+        for (ch in all().filter { it.box.isSequence && it.model!!.lever }) for (range in ch.model!!.groups.indices) {
+            val m = ch.model!!; val c = Cab(ch); show(c); val seen = mutableListOf<String>()
             repeat(range) { tap(637f, 40f) }; assertEquals(range, c.grid!!.range)
             for (s in 1..m.slots) {
                 gear(s); presses(c); val k = m.at(s, range)
@@ -103,14 +108,24 @@ class PlatesTest {
             assertEquals(m.forward.subList(from, from + m.groups[range].second), seen)
             // Una casilla que no está dibujada no existe: la palanca se queda en neutral.
             if (m.slots % 2 == 1) { gear(m.slots + 1); assertEquals(m.id, "N", c.gear) }
-            if (range == m.groups.size - 1) { gear(m.slots - 1); shot("h-${m.number}") }
+            if (range == m.groups.size - 1) { gear(m.slots - 1); shot("h-${name(ch)}") }
         }
     }
     @Test fun `cada Raiden reparte sus marchas y rangos`() {
-        assertEquals(listOf("5:6", "6:6", "10:5+5", "12:6+6", "13:7+6", "15:5+5+5", "18:6+6+6", "21:7+7+7", "22:8+7+7"),
+        assertEquals(listOf("5:6", "6:6", "10:5+5", "12:6+6", "13:7+6", "15:5+5+5", "18:6+6+6", "21:7+7+7", "22:8+7+7", "18 + RET:7+7+6"),
             Model.RAIDEN.map { "${it.number}:${it.groups.joinToString("+") { g -> "${g.second}" }}" })
         val c = Cab(Choice(Box.SEQUENTIAL, Model.RAIDEN[1])); show(c)
         gear(2); assertEquals("RL", c.gear); gear(1); assertEquals("RH", c.gear); gear(3); assertEquals("L1", c.gear)
+    }
+    @Test fun `las Eaton 9, 11 y 15 llevan H con sus rangos`() {
+        fun h(n: String) = Model.OTHERS.first { it.id == n }.let { m -> (1..m.slots).joinToString(" ") { m.labels(it).joinToString("/") } }
+        assertEquals("RH/RL /L 5/1 6/2 7/3 8/4", h("EATON 9"))
+        assertEquals("R3/R2/R1 5/1/LL1 6/2/L 7/3/LL2 8/4/", h("EATON 11"))
+        assertEquals("RH/RL/RDR 6/2/DR1 7/DR5/DR2 8/3/DR3 9/4/1 10/5/DR4", h("EATON 15"))
+        assertEquals("R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/", h("EATON 8LL"))
+        val c = Cab(Choice(Box.OTHER, Model.OTHERS[1])); show(c); gear(1); assertEquals("R1", c.gear); presses(c)
+        tap(637f, 40f); gear(1); assertEquals("R2", c.gear); tap(637f, 40f); gear(1); assertEquals("R3", c.gear); assertEquals(listOf(32, 32), presses(c)); gear(5); assertEquals("8", c.gear)
+        assertEquals(listOf(2) + List(11) { 31 }, presses(c))
     }
     @Test fun `un dedo que cae en otra columna no mete la marcha de al lado`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c); gear(2); assertEquals("L1", c.gear); presses(c)
@@ -122,18 +137,20 @@ class PlatesTest {
     @Test fun `tocar una marcha de la placa no salta a ella`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped && c.grid == null || seq && ch.box.isSequence) continue
-            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 730 else 576) step 10) for (y in (if (c.grid == null) 45 else 105)..(if (ch.box == Box.SEQUENTIAL) 340 else 290) step 15) tap(x.toFloat(), y.toFloat())
+            val auto = ch.box == Box.AUTOMATIC && ch.model != null
+            show(c); for (x in 416..(if (c.grid != null) 730 else 576) step 10) for (y in (if (c.grid == null) 45 else 105)..(if (c.grid != null) 340 else if (auto) 275 else 290) step 15) tap(x.toFloat(), y.toFloat())
             assertEquals("N", c.gear); repeat(50) { assertEquals(0, java.nio.ByteBuffer.wrap(c.frame(16)).getInt(16)) }
         }
     }
     @Test fun `mantener N empareja en todas las de subir y bajar`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped && c.grid == null) continue
-            show(c) // puesta en pantalla: sin eso Android no cuenta el tiempo del toque
+            val auto = ch.box == Box.AUTOMATIC && ch.model != null; show(c) // puesta en pantalla: sin eso Android no cuenta el tiempo del toque
             Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(v)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); size(1830, 824)
-            if (c.grid != null) { gear(3); toNeutral(); assertEquals("N", c.gear) } else { tap(690f, 140f); assertNotEquals("N", c.gear); c.shift(true) }
-            val nx = if (ch.box == Box.SEQUENTIAL) 580f else 455f; val ny = if (c.grid != null) 222f else if (ch.box == Box.SEQUENTIAL) 305f else 340f
+            if (c.grid != null) { gear(3); toNeutral(); assertEquals("N", c.gear) } else { tap(680f, if (auto) 235f else 140f); assertNotEquals("N", c.gear); c.shift(true) }
+            val lever = ch.box.isSequence && ch.model!!.lever
+            val nx = if (lever) 580f else 455f; val ny = if (c.grid != null) 222f else if (lever) 305f else 340f
             touch(MotionEvent.ACTION_DOWN, nx, ny)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
             assertEquals(name(ch), "Caja emparejada en N", v.notice); touch(MotionEvent.ACTION_UP, nx, ny)
