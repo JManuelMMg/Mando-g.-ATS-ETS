@@ -132,7 +132,7 @@ func (w *window) open() error {
 	inst, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	w.arrow, _, _ = loadCursor.Call(0, 32512)
 	w.hand, _, _ = loadCursor.Call(0, 32649)
-	icon, _, _ := user32.NewProc("LoadIconW").Call(0, 32512)
+	icon, _, _ := user32.NewProc("LoadIconW").Call(inst, uintptr(unsafe.Pointer(wide("APP")))) // de winres/
 	name := wide("Cabina18")
 	c := wndClass{proc: syscall.NewCallback(w.handle), instance: inst, icon: icon, name: name}
 	c.size = uint32(unsafe.Sizeof(c))

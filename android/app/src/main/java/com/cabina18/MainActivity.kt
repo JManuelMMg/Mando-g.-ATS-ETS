@@ -14,7 +14,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 
 class MainActivity : Activity(), Choreographer.FrameCallback {
-    private val cab = Cab()
+    private lateinit var cab: Cab
     private val link = Link()
     private lateinit var view: CabinView
     private var running = false
@@ -24,7 +24,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        view = CabinView(this, cab, ::askConnection)
+        cab = Cab(Choice.load(prefs.getString("caja", null)), Modes.load(prefs.getString("modos", null)), Versions.load(prefs.getString("retardadores", null)),
+            prefs.getInt("giro", Wheel.TURNS[1]), prefs.getBoolean("regreso_rapido", false))
+        view = CabinView(this, cab, ::askConnection) { prefs.edit().putString("caja", it.save()).putString("modos", Modes.save(cab.modes)).putString("retardadores", Versions.save(cab.versions))
+            .putInt("giro", cab.wheel.turn).putBoolean("regreso_rapido", cab.wheel.fast).apply() }
         setContentView(view)
     }
 
@@ -36,9 +39,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     override fun onPause() {
         running = false; view.dropFingers()
-        link.send(cab.frame(0)); link.stop()
+        link.send(cab.lastFrame()); link.stop()
         super.onPause()
     }
+
+    @Deprecated("Atrás cierra primero la pantalla de cajas")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { if (!view.back()) super.onBackPressed() }
 
     override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) fullscreen() else view.dropFingers() }
 
@@ -50,8 +57,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val ms = ((now - last) / 1_000_000).toInt()
         if (ms < 15) return
         last += ms * 1_000_000L
+        cab.game = if (link.connected) link.game else null
         link.send(cab.frame(ms.coerceAtMost(50)))
-        view.connected = link.connected
+        view.connected = link.connected; view.buttons = link.buttons
         view.invalidate()
     }
 
@@ -64,7 +72,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val pad = (20 * resources.displayMetrics.density).toInt()
         AlertDialog.Builder(this)
             .setTitle(if (link.connected) "Conectado a la PC" else "Buscando la PC…")
-            .setMessage("El teléfono y la PC deben estar en la misma red Wi-Fi. Si no la encuentra, escribe la IP que muestra el programa de la PC.")
+            .setMessage("El teléfono y la PC deben estar en la misma red Wi-Fi. Si no la encuentra, escribe la IP que muestra el programa de la PC." +
+                if (!link.connected) "" else if (cab.game != null) "\n\nJuego: la app muestra lo que está encendido en ATS." else "\n\nJuego: sin datos. Abre ATS con el complemento Cabina18-ATS.dll para ver lo que está encendido de verdad.")
             .setView(FrameLayout(this).apply { setPadding(pad, 0, pad, 0); addView(box) })
             .setPositiveButton("Conectar") { _, _ ->
                 val ip = box.text.toString().trim()

@@ -31,9 +31,6 @@ func TestChoosePhone(t *testing.T) {
 	if ack, _ := s.Packet("10.0.0.2:6000", pkt(2, 9, 0), now); ack {
 		t.Fatal("se volvió a conectar solo")
 	}
-	if _, err := s.Only(centered); err != nil || f.last().Gas != 32768 || f.last().Clutch != 32768 {
-		t.Fatal("no centró los ejes")
-	}
 	if lost, err := s.Only(nobody); lost || err != nil || f.last() != neutral {
 		t.Fatal("dejó los pedales a medias")
 	}

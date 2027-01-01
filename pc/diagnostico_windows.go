@@ -66,12 +66,13 @@ func diagnose(p *Panel, only string) {
 	var f facts
 	id, found := findVJoy()
 	f.Found = found
+	f.Povs = len(povs(syscall.NewLazyDLL(find())))
 	cx, _, _ := user32.NewProc("GetSystemMetrics").Call(0)
 	cy, _, _ := user32.NewProc("GetSystemMetrics").Call(1)
 	var all []reading
 	for i, s := range steps {
 		if i == len(steps)-1 {
-			p.orders <- centered
+			p.orders <- nobody
 		}
 		for left := s.seconds; left > 1; left-- {
 			p.setNote(fmt.Sprintf("%d de %d · %s · %d", i+1, len(steps), s.ask, left))
@@ -91,13 +92,12 @@ func diagnose(p *Panel, only string) {
 					r.Win[a] = int((v*100 + 32767) / 65535)
 				}
 				r.Pov = int(j.pov & 0xFFFF)
-				r.WinBtn = j.buttons & (1<<30 - 1)
+				r.WinBtn = j.buttons
 				f.Log = append(f.Log, fmt.Sprintf("paso %d, Windows: x %d y %d z %d r %d u %d v %d", i+1, j.x, j.y, j.z, j.r, j.u, j.v))
 			}
 		}
 		all = append(all, r)
 	}
-	p.orders <- nobody // suelta los pedales antes de volver a aceptar al teléfono
 	p.orders <- only
 	p.setNote("Guardando el informe…")
 	f.Joys = joysticks()

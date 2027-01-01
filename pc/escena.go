@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 	"math"
+
+	"golang.org/x/image/font"
 )
 
 // La ventana enseña las dos pantallas de la app, una debajo de otra, con las mismas
@@ -14,13 +16,14 @@ const (
 	screenH = 412.
 	sceneH  = headH + 2*screenH
 
-	ink   = 0xFF0B0B0C
-	cream = 0xFFF6EFE4
-	amber = 0xFFFFB640
-	dim   = 0xFFA9ABAF
-	green = 0xFF5DFF97
-	red   = 0xFFFF4A3D
-	white = 0xFFFFFFFF
+	ink    = 0xFF0B0B0C
+	cream  = 0xFFF6EFE4
+	amber  = 0xFFFFB640
+	dim    = 0xFFA9ABAF
+	green  = 0xFF5DFF97
+	red    = 0xFFFF4A3D
+	white  = 0xFFFFFFFF
+	chrome = 0xFF8B8E93
 )
 
 // Look es todo lo que decide cómo se ve la ventana.
@@ -57,7 +60,7 @@ func newScene(scale float64) *scene {
 	s.pic("bg1.webp", 0, 0, sceneW, screenH)
 	s.fixed()
 	s.oy = headH + screenH
-	s.pic("bg2.webp", 0, 0, sceneW, screenH)
+	s.box(0, 0, sceneW, screenH, 0, ink)
 	clear(s.sprites) // los fondos ya no hacen falta aparte
 	s.oy = 0
 	s.bands = [3]band{{top: 0, bottom: headH}, {top: headH, bottom: headH + screenH}, {top: headH + screenH, bottom: sceneH}}
@@ -87,11 +90,29 @@ func (s *scene) zone(x, y, w, h float64, do string) {
 	b.zones = append(b.zones, zone{x, y, x + w, y + h, do})
 }
 
+// shifts son los botones de marcha de las cajas sin H.
+var shifts = bits(1, 2, 3, 31, 32)
+
+// cabinButtons son los que se ven en la cabina: los de marcha, el claxon, las direccionales y el retardador.
+var cabinButtons = shifts.or(bits(9, 11, 12, 24, 25))
+
+// dashState es todo lo que decide cómo se ve el tablero.
+type dashState struct {
+	lit, on    mask
+	full       bool
+	ret, max   uint8
+	page, jake uint8
+	buttons    int
+	turn       int
+	said, fast bool
+}
+
 // paint pone la ventana al día y devuelve las filas que cambiaron.
 func (s *scene) paint(v Look) image.Rectangle {
 	type head struct {
 		phone, vjoy, err, only, note string
-		ready, open                  bool
+		ready, open, game            bool
+		buttons                      int
 		phones                       [4]Phone
 	}
 	type list struct {
@@ -99,20 +120,25 @@ func (s *scene) paint(v Look) image.Rectangle {
 		phones     [4]Phone
 	}
 	type cab struct {
-		wheel, gas, brake, clutch, slot int
-		gear                            string
-		high, split, on                 bool
-		lit                             uint32
+		wheel, turn, gas, brake, clutch, slot int
+		gear                                  string
+		box                                   uint8
+		model                                 uint8
+		seq                                   bool
+		high, split, on                       bool
+		lit                                   mask
+		ret, max                              uint8
+		buttons                               int
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11)}
-	var bottom any = v.Lit
+	var middle any = cab{v.Wheel, v.Turn, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons), v.Retarder, v.MaxRet, v.Buttons}
+	var bottom any = dashState{v.Lit.without(shifts), v.On, v.Full, v.Retarder, v.MaxRet, v.Page, v.EngineBrake, v.Buttons, v.Turn, v.Turned, v.Fast}
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
 	} else if v.Open {
 		middle = list{v.Phone, v.IPs, v.Phones}
 	}
 	var dirty image.Rectangle
-	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Phones}, middle, bottom} {
+	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Game, v.Buttons, v.Phones}, middle, bottom} {
 		b := &s.bands[i]
 		if b.shown == want {
 			continue
@@ -144,7 +170,7 @@ func (s *scene) paint(v Look) image.Rectangle {
 	return dirty
 }
 
-func (v Look) lit(b int) bool { return v.Lit>>(b-1)&1 == 1 }
+func (v Look) lit(b int) bool { return v.Lit.has(b) || v.On.has(b) }
 func pick(on bool, a, b uint32) uint32 {
 	if on {
 		return a
@@ -169,7 +195,7 @@ func (s *scene) header(v Look) {
 	}
 	switch {
 	case v.Err != "":
-		chip(176, false, "TELÉFONO", "Detenido")
+		chip(150, false, "TELÉFONO", "Detenido")
 	case v.Phone != "":
 		how := ""
 		for _, p := range v.Phones {
@@ -177,19 +203,30 @@ func (s *scene) header(v Look) {
 				how = "  ·  " + p.Medium
 			}
 		}
-		chip(176, true, "TELÉFONO CONECTADO", v.Phone+how)
+		chip(150, true, "TELÉFONO CONECTADO", v.Phone+how)
 	case v.Only == nobody:
-		chip(176, false, "DESCONECTADO", "Elige un teléfono en Conexiones")
+		chip(150, false, "DESCONECTADO", "Elige un teléfono en Conexiones")
 	case v.Only != "":
-		chip(176, false, "ESPERANDO TELÉFONO…", v.Only)
+		chip(150, false, "ESPERANDO TELÉFONO…", v.Only)
 	default:
-		chip(176, false, "BUSCANDO TELÉFONO…", "Abre Cabina 18 en el teléfono")
+		chip(150, false, "BUSCANDO TELÉFONO…", "Abre Cabina 18 en el teléfono")
 	}
 	vj := v.VJoy
 	if vj == "" {
 		vj = map[bool]string{true: "Detenido", false: "Abriendo…"}[v.Err != ""]
 	}
-	chip(450, v.Ready, "MANDO VIRTUAL", vj)
+	chip(395, v.Ready, "MANDO VIRTUAL", vj)
+	if v.Game {
+		chip(565, true, "JUEGO", "Leyendo su estado")
+	} else {
+		chip(565, false, "JUEGO", "Sin datos de ATS")
+		s.disc(565, 26, 6, grey) // no es una falla: se maneja igual
+	}
+	if n := maxButtons - v.Buttons; v.Ready && v.Buttons > 0 && n > 0 {
+		s.box(409, 38, 712, 60, 0, 0xFF1A1B1D)
+		s.disc(395, 26, 6, amber)
+		s.text(fmt.Sprintf("FALTAN %d BOTONES: pon 128 en vJoy", n), 411, 49, 17, amber, s.narrow, left)
+	}
 	if v.Err == "" {
 		s.button("CONEXIONES", 715, 13, 180, 46, v.Open, "toggle")
 	}
@@ -264,23 +301,28 @@ func (s *scene) failure(msg string) {
 
 const (
 	wheelX, wheelY  = 242., 220.
-	gx, gt, gw, gh  = 408., 109., 329., 285.
+	gx, gt, gw, gh  = 408., 132., 329., 258.
 	gy              = gt + gh/2
 	cellTop, cellBo = gt + .125*gh, gt + .875*gh
 )
 
 var cols = [3]float64{.18, .5, .82}
 
-// fixed pinta lo que no cambia nunca: la sombra del volante y el dibujo de la placa.
+// fixed pinta lo que no cambia nunca: la sombra del volante y el fondo de la placa.
 func (s *scene) fixed() {
 	for i := range 8 { // sombra del aro
 		w := 46 - float64(i)*5
 		s.frame(wheelX-131-w/2, wheelY+8-131-w/2, wheelX+131+w/2, wheelY+8+131+w/2, 131+w/2, w, 0x1C000000)
 	}
 	s.box(407, 17, 738, 395, 13, ink)
-	s.text("SPLITTER", 415, 60, 12, white, s.plate, left)
-	s.text("RANGE", 595, 60, 12, white, s.plate, left)
-	s.box(417, 107, 728, 108, 0, 0xFF55575B)
+}
+
+// plaque pinta lo fijo de la placa en H.
+func (s *scene) plaque(box uint8) {
+	if box == eaton10 {
+		s.text("EATON FULLER", 424, 60, 20, white, s.narrow, left)
+		s.text("10 VELOCIDADES", 424, 87, 20, amber, s.narrow, left)
+	}
 	s.box(gx+cols[0]*gw, gy-1.5, gx+cols[2]*gw, gy+1.5, 0, white)
 	for _, c := range cols {
 		s.box(gx+c*gw-1.5, cellTop, gx+c*gw+1.5, cellBo, 0, white)
@@ -307,10 +349,73 @@ func (s *scene) cabin(v Look) {
 	}
 	s.pic("hub.webp", wheelX-r, wheelY-r, 2*r, 2*r)
 	s.text("CLAXON", wheelX, wheelY, 17, pick(v.lit(9), amber, cream), s.narrow, center)
-	s.box(130, 382, 354, 394, 6, 0xFF0B0504)
-	x := wheelX + deg/450*98
+	s.box(170, 382, 314, 394, 6, 0xFF0B0504)
+	x := wheelX + deg/float64(v.Turn)*116
 	s.box(x-12, 384, x+12, 392, 4, amber)
-	s.lever(v)
+	s.chip(v.Box, v.Model)
+	m := modelOf(v.Box, v.Model)
+	inside := m != nil && m.lever() // lleva el modo dentro de la placa
+	if !inside {
+		s.mode(v.Sequential)
+	}
+	plate := func() {
+		switch {
+		case inside:
+			s.ranges(v, m)
+		case m != nil && m.automatic:
+			s.automatic(v, m)
+		case m != nil && v.Sequential:
+			s.simple(v, m.id())
+		case m != nil:
+			s.gears(v, m)
+		case v.Box == sequential || v.Box == other: // app 1.1: no dice el modelo
+			s.simple(v, "MARCHA")
+		case v.Box == automatic && v.Sequential:
+			s.manual(v)
+		case v.Box == automatic:
+			s.selector(v)
+		case v.Sequential:
+			s.stepsH(v)
+		default:
+			s.plaque(v.Box)
+			s.lever(v)
+		}
+	}
+	if v.MaxRet == 0 {
+		plate()
+		return
+	}
+	s.shrink(407, 17, plateSmall, plate)
+	s.retarder(v)
+}
+
+// chip dice qué caja usa el teléfono. Las apps 1.0 y 1.1 no mandan el modelo.
+func (s *scene) chip(box, number uint8) {
+	s.key(92, 350, 68, 47, "", 1, false)
+	top, name, size := "EATON", "", 23.
+	m := modelOf(box, number)
+	switch {
+	case m != nil:
+		top, name = m.brand, m.short()
+	case box == sequential:
+		top, name, size = "CAJA", "SECUENCIAL", 13.5
+	case box == automatic:
+		top, name = "AUTO", "R N D"
+	case box == eaton10:
+		name = "10"
+	case box == eaton13:
+		name = "13"
+	case box == eaton18:
+		name = "18"
+	default:
+		top, name = "CAJA", "OTRA"
+	}
+	s.fitText(top, 126, 363, 15, 60, cream, s.narrow, center)
+	s.fitText(name, 126, 383, size, 62, amber, s.narrow, center)
+}
+
+func (s *scene) triangle(x, y, dir, size float64, col uint32) {
+	s.fill(new(path).move(x, y+dir*size).line(x-size*1.55, y-dir*size).line(x+size*1.55, y-dir*size), image.NewUniform(argb(col)))
 }
 
 func (s *scene) pedal(x float64, name string, pct int, gas bool) {
@@ -342,13 +447,18 @@ func (s *scene) arrow(cx, dir float64, on bool) {
 	s.fill(p, image.NewUniform(argb(pick(on, green, 0xFF8D8A86))))
 }
 
+// cells son las casillas de los botones 2 a 6: marcha de rango alto y de rango bajo.
+var cells = map[uint8][5][2]string{
+	eaton10: {{"6", "1"}, {"7", "2"}, {"8", "3"}, {"9", "4"}, {"10", "5"}},
+	eaton13: {{"L", "L"}, {"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}},
+	eaton18: {{"LO", "LO"}, {"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}},
+}
+
 func (s *scene) lever(v Look) {
-	s.text("H", 496, 45, 17, pick(v.Split, amber, dim), s.plate, center)
-	s.text("L", 496, 75, 17, pick(v.Split, dim, amber), s.plate, center)
-	s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 506, 24, 86, 73)
-	s.text("HI", 661, 45, 17, pick(v.High, amber, dim), s.plate, center)
-	s.text("LO", 661, 75, 17, pick(v.High, dim, amber), s.plate, center)
-	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[v.High], 677, 20, 58, 81)
+	if v.Box != eaton10 {
+		s.splitter(v.Split, v.Box == eaton18 || v.High && v.Slot != 1) // la de 13 solo divide de 5 a 8
+	}
+	s.ranger(v.High)
 
 	var cx [3]float64
 	for i, c := range cols {
@@ -356,14 +466,13 @@ func (s *scene) lever(v Look) {
 	}
 
 	s.cell(cx[0], cellTop, v, 1, "", "")
-	s.cell(cx[0], cellBo, v, 2, "", "")
-	for i, n := range [4][2]string{{"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}} {
-		s.cell(cx[1+i/2], []float64{cellTop, cellBo}[i%2], v, 3+i, n[0], n[1])
+	for i, n := range cells[v.Box] {
+		s.cell(cx[(i+1)/2], [2]float64{cellTop, cellBo}[(i+1)%2], v, i+2, n[0], n[1])
 	}
 
 	kx, ky := gx+.5*gw, gy
 	if v.Slot > 0 {
-		kx, ky = cx[(v.Slot-1)/2], gt+[]float64{.34, .66}[(v.Slot-1)%2]*gh
+		kx, ky = cx[(v.Slot-1)/2], gy+[]float64{-.16, .16}[(v.Slot-1)%2]*206
 	}
 	s.shadow(kx, ky+6, 40)
 	s.disc(kx, ky, 32, 0xFFD5D7D9)
@@ -371,11 +480,48 @@ func (s *scene) lever(v Look) {
 	s.text(v.Gear, kx, ky, 18, amber, s.plate, center)
 }
 
+func (s *scene) splitter(high, live bool) {
+	s.chooser(413, 569, "SPLITTER SELECTOR", []string{"H", "L"}, pick(high, 0, 1), 48, 554, live)
+	s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[high], 471, 43, 92, 78)
+	if !live {
+		s.box(470, 42, 564, 122, 0, 0xB00B0B0C)
+	}
+}
+
+func (s *scene) ranger(high bool) {
+	s.chooser(575, 732, "RANGE SELECTOR", []string{"HI", "LO"}, pick(high, 0, 1), 60, 686, true)
+	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[high], 660, 43, 57, 80)
+}
+
+// chooser es un selector de la placa: recuadro, título con flecha hacia su dibujo (px) y una
+// tecla por posición, la más alta arriba. at es la puesta, o -1 si no se sabe.
+func (s *scene) chooser(l, r float64, title string, names []string, at uint32, w, px float64, live bool) {
+	line := pick(live, white, grey)
+	s.frame(l, 23, r, 127, 9, 1.5, line)
+	s.text(title, l+8, 33, 10.5, line, s.plate, left)
+	from := l + 12 + float64(font.MeasureString(s.face(s.plate, 10.5), title))/64/s.scale
+	if px > from {
+		s.box(from, 32.4, px+.6, 33.6, 0, line)
+		s.box(px-.6, 33, px+.6, 38, 0, line)
+		s.triangle(px, 40, 1, 2.6, line)
+	}
+	h, size := 82/float64(len(names)), 25.
+	if len(names) > 2 {
+		size = 19
+	}
+	for i, n := range names {
+		y, on := 43+float64(i)*h, uint32(i) == at && live
+		s.box(l+7, y, l+7+w, y+h-4, 7, pick(on, amber, 0xFF2B2C2F))
+		s.frame(l+7, y, l+7+w, y+h-4, 7, 1.5, pick(live, pick(on, amber, chrome), grey))
+		s.text(n, l+7+w/2, y+h/2-2, size, pick(live, pick(on, ink, cream), grey), s.narrow, center)
+	}
+}
+
 // cell es una casilla de la placa: arriba la marcha de rango alto y abajo la de rango bajo.
 func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 	here := v.Slot == n
 	top, bottom := pick(here && v.High, amber, white), pick(here && !v.High, amber, ink)
-	if n == 2 { // LO no tiene rango alto
+	if n > 1 && hi == lo { // LO y L no tienen rango alto
 		top = pick(here, amber, white)
 		bottom = top
 	}
@@ -386,8 +532,8 @@ func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 			line(x-24, y+31).curve(x-30, y+31, x-35, y+26, x-35, y+20), image.NewUniform(argb(bottom)))
 	}
 	low := pick(here && !v.High, ink, white)
-	switch n {
-	case 1:
+	switch {
+	case n == 1:
 		a, m, b := s.pt(x-37, y-33), s.pt(x+37, y), s.pt(x+37, y+33)
 		up := s.img.SubImage(image.Rectangle{Min: a, Max: m}).(*image.RGBA)
 		down := s.img.SubImage(image.Rect(a.X, m.Y, b.X, b.Y)).(*image.RGBA)
@@ -395,14 +541,22 @@ func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 		s.textIn(down, "R", x, y, 31, low, s.plate, center)
 		s.text("HI", x, y-22, 14, ink, s.plate, center)
 		s.text("LO", x, y+22, 14, low, s.plate, center)
-	case 2:
-		s.text("LO", x-12, y, 27, ink, s.plate, center)
+	case hi == lo && v.Box == eaton18:
+		s.text(lo, x-12, y, 27, ink, s.plate, center)
 		s.halves(x+10, y, 17, ink, v.Split)
+	case hi == lo:
+		s.text(lo, x, y, 36, ink, s.plate, center)
 	default:
-		s.text(hi, x-15, y-15.5, 30, ink, s.plate, center)
-		s.halves(x+6, y-15.5, 14, ink, v.Split)
-		s.text(lo, x-15, y+15.5, 30, low, s.plate, center)
-		s.halves(x+6, y+15.5, 14, low, v.Split)
+		half := func(name string, y float64, col uint32, split bool) {
+			if !split {
+				s.text(name, x, y, 30, col, s.plate, center)
+				return
+			}
+			s.text(name, x-15, y, 30, col, s.plate, center)
+			s.halves(x+6, y, 14, col, v.Split)
+		}
+		half(hi, y-15.5, ink, v.Box != eaton10)
+		half(lo, y+15.5, low, v.Box == eaton18)
 	}
 }
 
@@ -417,59 +571,6 @@ func (s *scene) halves(x, cy, step float64, col uint32, high bool) {
 		}
 		s.fill(p, image.NewUniform(argb(col)))
 	}
-}
-
-// ---------- Tablero ----------
-
-var rockers = [11]struct {
-	button      int
-	label, icon string
-}{
-	{16, "LUCES", "luces"}, {17, "ALTAS", "altas"}, {18, "EMERGENCIA", "emer"}, {19, "LIMPIADOR", "limpia"},
-	{20, "ENGANCHE", "eng"}, {21, "CÁMARA", "cam"}, {22, "MAPA", "mapa"}, {23, "ACTIVAR", "act"},
-	{10, "CORNETA", "aire"}, {24, "RETARDER −", "rm"}, {25, "RETARDER +", "rp"},
-}
-
-// dash enseña los toques. El teléfono no dice si un interruptor quedó encendido, así
-// que aquí no se escribe PUESTO, EN MARCHA ni el nivel del freno de motor.
-func (s *scene) dash(v Look) {
-	s.valve(13, "FRENO DE PARQUEO", "park.webp", v.lit(13))
-	s.valve(212, "AIRE DEL REMOLQUE", "trail.webp", v.lit(14))
-	for i := range 12 {
-		x, y := 192+float64(i%4)*124.75, 11+float64(i/4)*134
-		s.box(x+1, y+5, x+114, y+127, 14, 0x90000000)
-		if i == len(rockers) { // en la app, este vuelve al volante
-			s.pic("rocker_off.webp", x, y, 115, 122)
-			s.tinted("ic_volante.png", x+39.5, y+38, 36, 36, amber)
-			s.text("VOLANTE", x+57.5, y+91, 17, amber, s.narrow, center)
-			continue
-		}
-		r := rockers[i]
-		on := v.lit(r.button)
-		s.pic(map[bool]string{true: "rocker_on.webp", false: "rocker_off.webp"}[on], x, y, 115, 122)
-		s.tinted("ic_"+r.icon+".png", x+39.5, y+38, 36, 36, pick(on, amber, cream))
-		s.text(r.label, x+57.5, y+91, 17, pick(on, amber, cream), s.narrow, center)
-	}
-	s.shadow(765, 105, 72)
-	s.pic(map[bool]string{true: "motor_on.webp", false: "motor_off.webp"}[v.lit(15)], 704, 37, 122, 122)
-	s.text("MOTOR", 765, 98, 20, white, s.narrow, center)
-	s.text("FRENO DE MOTOR", 702, 213, 16, cream, s.narrow, left)
-	s.key(702, 230, 92, 46, "−", 26, v.lit(27))
-	s.key(800, 230, 92, 46, "+", 26, v.lit(26))
-	s.text("CRUCERO", 702, 321, 16, cream, s.narrow, left)
-	s.key(702, 338, 52, 46, "−", 26, v.lit(29))
-	s.key(760, 338, 74, 46, "ON/OFF", 20, v.lit(28))
-	s.key(840, 338, 52, 46, "+", 26, v.lit(30))
-}
-
-func (s *scene) valve(y float64, name, img string, on bool) {
-	k, drop := 56., 6.
-	if on {
-		k, drop = 60, 12
-	}
-	s.text(name, 97, y+20, 17, pick(on, amber, cream), s.narrow, center)
-	s.shadow(97, y+93+drop, k*.95)
-	s.pic(img, 97-k, y+93-k, 2*k, 2*k)
 }
 
 func (s *scene) key(x, y, w, h float64, name string, size float64, on bool) {

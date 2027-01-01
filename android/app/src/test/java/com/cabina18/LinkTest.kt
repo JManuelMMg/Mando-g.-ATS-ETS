@@ -25,7 +25,11 @@ class LinkTest {
             link.send(frame); val got = read()
             assertArrayEquals(frame, got.data.copyOf(got.length))
             pc.send(DatagramPacket("C18OK".toByteArray(), 5, got.socketAddress))
-            until("no conectó") { link.connected }
+            until("no conectó") { link.connected }; assertEquals("una PC que no lo dice", 0, link.buttons)
+            pc.send(DatagramPacket("C18OK@".toByteArray(), 6, got.socketAddress)); until("no leyó los botones") { link.buttons == 64 }
+            assertNull(link.game); val news = "C18OK@J".toByteArray() + byteArrayOf(0, 0, 0, 2, 0, 0, 0, 2, 0)
+            pc.send(DatagramPacket(news, news.size, got.socketAddress)); until("no leyó el juego") { link.game?.get(Game.ENGINE) == true }
+            pc.send(DatagramPacket("C18OK@".toByteArray(), 6, got.socketAddress)); until("el juego se cerró") { link.game == null }
             until("no notó la caída") { !link.connected }
             link.stop()
         }
@@ -35,18 +39,18 @@ class LinkTest {
     @Test fun `con el programa de la PC`() {
         val exe = System.getenv("CABINA_PC"); assumeTrue(exe != null)
         val log = File.createTempFile("cabina", ".txt")
-        val pc = ProcessBuilder(exe, "-prueba").redirectErrorStream(true).redirectOutput(log).start()
+        val pc = ProcessBuilder(exe, "-prueba", "-botones", "64").redirectErrorStream(true).redirectOutput(log).start()
         try {
             Thread.sleep(300)
             val link = Link(); link.start("127.0.0.1")
             val cab = Cab(); cab.shifter.toggleRange(); cab.toggle(Btn.ENGINE); cab.gas = 1f
             cab.shifter.move(.5f, .5f); cab.shifter.move(.5f, .1f)
-            until("no conectó") { link.send(cab.frame(16)); link.connected }
+            until("no conectó") { link.send(cab.frame(16)); link.connected }; assertEquals(64, link.buttons)
             link.stop()
             until("la PC no soltó los controles") { "desconectado" in log.readText() }
             val lines = log.readText().lines().filter { it.startsWith("volante") }
-            assertTrue(lines.toString(), lines.first().let { "gas 65535" in it && it.endsWith("00000000000000000100000001000100") })
-            assertTrue(lines.last().let { "volante 32768" in it && it.endsWith("0".repeat(32)) })
+            assertTrue(lines.toString(), lines.first().let { "gas 65535" in it && it.endsWith("botones 3 7 15") })
+            assertTrue(lines.last().let { "volante 32768" in it && it.endsWith("botones -") })
         } finally { pc.destroy() }
     }
 }

@@ -28,7 +28,7 @@ var files embed.FS
 type canvas struct {
 	img     *image.RGBA
 	scale   float64
-	oy      float64 // desplazamiento vertical de la pantalla que se pinta
+	ox, oy  float64 // desplazamiento de la pantalla que se pinta
 	sprites map[spriteKey]*image.RGBA
 	narrow  *opentype.Font
 	plate   *opentype.Font
@@ -43,7 +43,7 @@ type spriteKey struct {
 }
 type faceKey struct {
 	f    *opentype.Font
-	size float64
+	size float64 // en píxeles
 }
 
 type align int
@@ -85,14 +85,7 @@ func (c *canvas) sprite(name string, w, h float64, tint uint32) *image.RGBA {
 	if s := c.sprites[k]; s != nil {
 		return s
 	}
-	b, err := files.ReadFile("recursos/" + name)
-	if err != nil {
-		panic(err)
-	}
-	src, _, err := image.Decode(bytes.NewReader(b))
-	if err != nil {
-		panic(err)
-	}
+	src := c.source(name)
 	s := image.NewRGBA(image.Rect(0, 0, k.w, k.h))
 	xdraw.CatmullRom.Scale(s, s.Bounds(), src, src.Bounds(), draw.Src, nil)
 	if tint != 0 {
@@ -107,6 +100,20 @@ func (c *canvas) sprite(name string, w, h float64, tint uint32) *image.RGBA {
 	return s
 }
 
+func (c *canvas) source(name string) image.Image {
+	b, err := files.ReadFile("recursos/" + name)
+	if err != nil {
+		panic(err)
+	}
+	src, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		panic(err)
+	}
+	return src
+}
+
+func solid(c uint32) image.Image { return image.NewUniform(argb(c)) }
+
 func saturate(m *image.RGBA, k float64) {
 	for i := 0; i < len(m.Pix); i += 4 {
 		p := m.Pix[i : i+4]
@@ -118,7 +125,7 @@ func saturate(m *image.RGBA, k float64) {
 }
 
 func (c *canvas) pt(x, y float64) image.Point {
-	return image.Pt(int(math.Round(x*c.scale)), int(math.Round((y+c.oy)*c.scale)))
+	return image.Pt(int(math.Round((x+c.ox)*c.scale)), int(math.Round((y+c.oy)*c.scale)))
 }
 
 func (c *canvas) pic(name string, x, y, w, h float64) { c.tinted(name, x, y, w, h, 0) }
@@ -127,12 +134,34 @@ func (c *canvas) tinted(name string, x, y, w, h float64, tint uint32) {
 	draw.Draw(c.img, s.Bounds().Add(c.pt(x, y)), s, image.Point{}, draw.Over)
 }
 
+// wide pinta un botón de tablero estirado: las esquinas y la luz, entre los 153 y 303 de
+// los 456 puntos de ancho, conservan su forma.
+func (c *canvas) wide(name string, x, y, w, h float64) {
+	k := spriteKey{name + "|", int(math.Round(w * c.scale)), int(math.Round(h * c.scale)), 0}
+	s := c.sprites[k]
+	if s == nil {
+		src := c.source(name)
+		b := src.Bounds()
+		z := float64(k.h) / float64(b.Dy())
+		side := (float64(k.w) - 270*z) / 2
+		from := [6]int{0, 60, 153, 303, 396, b.Dx()}
+		at := [6]float64{0, 60 * z, 60*z + side, 210*z + side, 210*z + 2*side, float64(k.w)}
+		s = image.NewRGBA(image.Rect(0, 0, k.w, k.h))
+		for i := range 5 {
+			to := image.Rect(int(math.Round(at[i])), 0, int(math.Round(at[i+1])), k.h)
+			xdraw.CatmullRom.Scale(s, to, src, image.Rect(from[i], 0, from[i+1], b.Dy()), draw.Src, nil)
+		}
+		c.sprites[k] = s
+	}
+	draw.Draw(c.img, s.Bounds().Add(c.pt(x, y)), s, image.Point{}, draw.Over)
+}
+
 // spun pinta una imagen girada sobre su centro.
 func (c *canvas) spun(name string, cx, cy, size, deg float64) {
 	s := c.sprite(name, size, size, 0)
 	sin, cos := math.Sincos(deg * math.Pi / 180)
 	h := float64(s.Rect.Dx()) / 2
-	x, y := cx*c.scale, (cy+c.oy)*c.scale
+	x, y := (cx+c.ox)*c.scale, (cy+c.oy)*c.scale
 	xdraw.ApproxBiLinear.Transform(c.img, f64.Aff3{cos, -sin, x - h*cos + h*sin, sin, cos, y - h*sin - h*cos}, s, s.Bounds(), draw.Over, nil)
 }
 
@@ -179,8 +208,8 @@ func (c *canvas) fill(p *path, src image.Image) {
 			y0, y1 = min(y0, o.p[i+1]), max(y1, o.p[i+1])
 		}
 	}
-	r := image.Rect(int(math.Floor(x0*c.scale)), int(math.Floor((y0+c.oy)*c.scale)), int(math.Ceil(x1*c.scale))+1, int(math.Ceil((y1+c.oy)*c.scale))+1).Intersect(c.img.Rect)
-	X := func(v float64) float32 { return float32(v*c.scale) - float32(r.Min.X) }
+	r := image.Rect(int(math.Floor((x0+c.ox)*c.scale)), int(math.Floor((y0+c.oy)*c.scale)), int(math.Ceil((x1+c.ox)*c.scale))+1, int(math.Ceil((y1+c.oy)*c.scale))+1).Intersect(c.img.Rect)
+	X := func(v float64) float32 { return float32((v+c.ox)*c.scale) - float32(r.Min.X) }
 	Y := func(v float64) float32 { return float32((v+c.oy)*c.scale) - float32(r.Min.Y) }
 	c.ras.Reset(r.Dx(), r.Dy())
 	for _, o := range p.ops {
@@ -253,7 +282,7 @@ func (c *canvas) fade(l, t, r, b, rad float64, from, to uint32) {
 }
 
 func (c *canvas) face(f *opentype.Font, size float64) font.Face {
-	k := faceKey{f, size}
+	k := faceKey{f, size * c.scale}
 	if c.faces[k] == nil {
 		face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: size * c.scale, DPI: 72})
 		if err != nil {
@@ -273,7 +302,7 @@ func (c *canvas) text(s string, x, cy, size float64, col uint32, f *opentype.Fon
 func (c *canvas) textIn(dst *image.RGBA, s string, x, cy, size float64, col uint32, f *opentype.Font, a align) {
 	d := font.Drawer{Dst: dst, Src: image.NewUniform(argb(col)), Face: c.face(f, size)}
 	w := float64(d.MeasureString(s)) / 64
-	px := x * c.scale
+	px := (x + c.ox) * c.scale
 	if a == center {
 		px -= w / 2
 	} else if a == right {
@@ -281,6 +310,22 @@ func (c *canvas) textIn(dst *image.RGBA, s string, x, cy, size float64, col uint
 	}
 	d.Dot = fixed.Point26_6{X: fixed.Int26_6(px * 64), Y: fixed.Int26_6((cy + size*.355 + c.oy) * c.scale * 64)}
 	d.DrawString(s)
+}
+
+// fitText escribe una línea centrada, más chica si no cabe en width.
+func (c *canvas) fitText(s string, x, cy, size, width float64, col uint32, f *opentype.Font, a align) {
+	if w := float64(font.MeasureString(c.face(f, size), s)) / 64 / c.scale; w > width {
+		size = math.Floor(size*width/w*10) / 10
+	}
+	c.text(s, x, cy, size, col, f, a)
+}
+
+// shrink pinta draw más chico, con la esquina x, y en su sitio.
+func (c *canvas) shrink(x, y, k float64, draw func()) {
+	scale, ox, oy := c.scale, c.ox, c.oy
+	c.scale, c.ox, c.oy = scale*k, (x+ox)/k-x, (y+oy)/k-y
+	draw()
+	c.scale, c.ox, c.oy = scale, ox, oy
 }
 
 // wrap escribe un texto largo en varias líneas y devuelve la altura de la siguiente.

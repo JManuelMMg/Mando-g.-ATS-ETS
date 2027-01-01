@@ -50,7 +50,7 @@ func TestCloseReleasesEverything(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n < 2 || f.got[n-2].Gas != 65535 || f.got[n-2].Buttons != 7 {
+	if n < 2 || f.got[n-2].Gas != 65535 || f.got[n-2].Buttons != bits(1, 2, 3) {
 		t.Fatal("la prueba no llegó a pisar el gas y los botones")
 	}
 	if f.last() != neutral || f.released != 1 {

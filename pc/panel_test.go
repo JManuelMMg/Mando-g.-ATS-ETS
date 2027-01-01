@@ -6,24 +6,17 @@ import (
 	"time"
 )
 
-func bits(b ...int) (m uint32) {
-	for _, n := range b {
-		m |= 1 << (n - 1)
-	}
-	return
-}
-
 // Los mismos nombres de marcha que muestra la app.
 func TestGearName(t *testing.T) {
 	for _, c := range []struct {
-		b    uint32
+		b    mask
 		want string
 	}{
-		{0, "N"}, {bits(7, 8), "N"}, {bits(1), "R·L"}, {bits(1, 8), "R·H"}, {bits(2), "LO·L"},
+		{mask{}, "N"}, {bits(7, 8), "N"}, {bits(1), "R·L"}, {bits(1, 8), "R·H"}, {bits(2), "LO·L"},
 		{bits(3), "1L"}, {bits(6, 8), "4H"}, {bits(3, 7), "5L"}, {bits(6, 7, 8), "8H"},
 	} {
 		if g := gear(c.b); g != c.want {
-			t.Errorf("%b: %s, esperaba %s", c.b, g, c.want)
+			t.Errorf("%s: %s, esperaba %s", c.b, g, c.want)
 		}
 	}
 }
@@ -44,8 +37,8 @@ func TestPanelFollowsPad(t *testing.T) {
 	if v = p.View(time.Now()); v.Lit != bits(16) || v.Gas != 0 || v.Wheel != 0 || v.Slot != 0 {
 		t.Fatalf("%+v", v)
 	}
-	if v = p.View(time.Now().Add(time.Second)); v.Lit != 0 {
-		t.Fatalf("la luz no se apagó: %b", v.Lit)
+	if v = p.View(time.Now().Add(time.Second)); v.Lit != (mask{}) {
+		t.Fatalf("la luz no se apagó: %s", v.Lit)
 	}
 }
 

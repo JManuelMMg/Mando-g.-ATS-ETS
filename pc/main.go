@@ -15,6 +15,7 @@ import (
 
 func main() {
 	test := flag.Bool("prueba", false, "muestra lo que llega sin usar vJoy")
+	count := flag.Int("botones", maxButtons, "con -prueba, cuántos botones tiene el mando")
 	flag.Parse()
 	fmt.Println("CABINA 18 - programa para la PC")
 	ctx, end := context.WithCancel(context.Background())
@@ -24,7 +25,7 @@ func main() {
 	var err error
 	go func() {
 		defer close(done)
-		if err = run(ctx, *test, panel); err != nil {
+		if err = run(ctx, *test, *count, panel); err != nil {
 			fmt.Println("ERROR:", err)
 			panel.fail(err)
 		}
@@ -40,8 +41,8 @@ func main() {
 	os.Exit(1)
 }
 
-func run(ctx context.Context, test bool, panel *Panel) error {
-	var pad Pad = &printPad{}
+func run(ctx context.Context, test bool, count int, panel *Panel) error {
+	var pad Pad = &printPad{buttons: min(max(count, 32), maxButtons)}
 	if !test {
 		p, err := openVJoy()
 		if err != nil {
@@ -53,6 +54,10 @@ func run(ctx context.Context, test bool, panel *Panel) error {
 	} else {
 		panel.setReady("Prueba, sin vJoy")
 	}
+	panel.setButtons(pad.Buttons())
+	if n := maxButtons - pad.Buttons(); n > 0 {
+		fmt.Printf("AVISO: a vJoy le faltan %d botones. Pon 128 en Configure vJoy.\n", n)
+	}
 	pad = panelPad{pad, panel}
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: port})
 	if err != nil {
@@ -60,11 +65,18 @@ func run(ctx context.Context, test bool, panel *Panel) error {
 		return errors.Join(err, release(pad))
 	}
 	defer conn.Close()
+	// Si el puerto está ocupado, todo sigue igual pero sin saber del juego.
+	if c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: gamePort}); err == nil {
+		defer c.Close()
+		go panel.game.listen(c)
+	} else {
+		fmt.Println("AVISO: no podré leer el estado del juego:", err)
+	}
 	fmt.Println("Esperando el teléfono. Si no conecta solo, escribe en la app una de estas IP:")
 	for _, ip := range localIPs() {
 		fmt.Println("   ", ip)
 	}
-	return serve(ctx, conn, &Session{pad: pad, orders: panel.orders, see: panel.see}, func(ip string) {
+	return serve(ctx, conn, &Session{pad: pad, orders: panel.orders, see: panel.see, game: &panel.game}, func(ip string) {
 		panel.setPhone(ip)
 		if ip != "" {
 			fmt.Println("Teléfono conectado: " + ip)
@@ -79,7 +91,7 @@ func run(ctx context.Context, test bool, panel *Panel) error {
 // Avisa con phone la IP del teléfono que se conecta, o "" cuando se pierde.
 func serve(ctx context.Context, conn *net.UDPConn, s *Session, phone func(ip string)) (err error) {
 	defer func() { err = errors.Join(err, release(s.pad)) }()
-	buf := make([]byte, 64)
+	buf := make([]byte, 128)
 	for ctx.Err() == nil {
 		select {
 		case ip := <-s.orders:
@@ -115,8 +127,15 @@ func serve(ctx context.Context, conn *net.UDPConn, s *Session, phone func(ip str
 			if fresh && s.phone != "" {
 				phone(from.IP.String())
 			}
-			if ack {
-				conn.WriteToUDP([]byte("C18OK"), from)
+			// Lo que cambió en el juego se dice en seguida, sin esperar la siguiente confirmación.
+			news := s.game.tail(now)
+			if ack || news != s.told && s.phone == from.String() {
+				s.told = news
+				out := reply(buf[:n], s.pad)
+				if n >= packetSize4 {
+					out = append(out, news...)
+				}
+				conn.WriteToUDP(out, from)
 			}
 		}
 		lost, err := s.Tick(now)
@@ -140,15 +159,19 @@ func localIPs() (out []string) {
 	return
 }
 
-type printPad struct{ last State }
+type printPad struct {
+	last    State
+	buttons int
+}
 
 func (p *printPad) Apply(s State) error {
-	s.Seq = 0
+	s = State{Wheel: s.Wheel, Gas: s.Gas, Brake: s.Brake, Clutch: s.Clutch, Box: s.Box, Gear: s.Gear, Buttons: s.Buttons} // lo que no mueve nada no cuenta
 	if s != p.last {
-		fmt.Printf("volante %5d  gas %5d  freno %5d  embrague %5d  botones %032b\n", s.Wheel, s.Gas, s.Brake, s.Clutch, s.Buttons)
+		fmt.Printf("volante %5d  gas %5d  freno %5d  embrague %5d  caja %d marcha %-4s  botones %s\n", s.Wheel, s.Gas, s.Brake, s.Clutch, s.Box, s.Gear, s.Buttons)
 	}
 	p.last = s
 	return nil
 }
 
+func (p *printPad) Buttons() int   { return p.buttons }
 func (p *printPad) Release() error { return nil }

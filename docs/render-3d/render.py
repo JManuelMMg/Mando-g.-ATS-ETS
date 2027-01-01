@@ -116,13 +116,13 @@ def hub():
     ring(circ(0,0,.33,60),m['thread'],.006,.1+.16*sin(math.acos(.33/.43))+.002); shot('hub',100,100,k=4)
 def knob():
     reset(); m=M(); lathe([(.3,0),(.33,.1),(.335,.25),(.31,.4),(.24,.5),(.235,.49),(.01,.49)],m['gloss']); torus(.235,.014,m['chrome'],.5); torus(.33,.018,m['chrome'],.12); shot('knob',72,72,k=5)
-def sel_range(hi):
+def sel_range(hi): # 1 alto, 0 bajo, .5 medio (Raiden 21)
     reset(); m=M(); R=(-pi/2,0,0)
     lathe([(.01,-.4),(.1,-.4),(.1,-.33)],m['chrome'],rot=R,loc=(0,0,.3)); lathe([(.1,-.34),(.13,-.3),(.13,-.25),(.145,-.2),(.19,.1),(.215,.2),(.215,.33),(.18,.385),(.1,.4),(.01,.4)],m['gloss'],rot=R,loc=(0,0,.3))
     for y in (-.28,.12): t=torus(.135 if y<0 else .2,.011,m['chrome'],.3); t.rotation_euler=R; t.location=(0,y,.3)
-    y=.19 if hi else -.03
-    shape([rr(-.075,-.085,.075,.085,.04)],m['red'],.05,.02,(0,y,.56),(radians(-22 if hi else 22),0,0))
-    shape([rr(-.1,-.16,.1,.26,.06)],m['rubber'],.02,.01,(0,.03,.47)); shot('range_'+('hi' if hi else 'lo'),60,84,k=5)
+    y=-.03+.22*hi
+    shape([rr(-.075,-.085,.075,.085,.04)],m['red'],.05,.02,(0,y,.56),(radians(22-44*hi),0,0))
+    shape([rr(-.1,-.16,.1,.26,.06)],m['rubber'],.02,.01,(0,.03,.47)); shot('range_'+{1:'hi',.5:'mid',0:'lo'}[hi],60,84,k=5)
 def sel_split(h):
     reset(); m=M(); o=lathe(dome(.32,.3,.05),m['gloss'],sc=(1.12,1,1),loc=(.05,0,0)); t=torus(.325,.016,m['chrome'],.06); t.scale=(1.12,1,1); t.location=(.05,0,.06)
     t=torus(.17,.01,m['chrome'],.05+.3*.85); t.scale=(1.12,1,1); t.location=(.05,0,.3)
@@ -154,7 +154,7 @@ def bg(name,wells,screws,dark=()):
     for x,y in screws:
         lathe(dome(.05,.03,.01),m['chrome'],loc=(X(x),Y(y),0)); shape([rr(-.035,-.007,.035,.007,.003)],m['dark'],.002,0,(X(x),Y(y),.042),(0,0,x*.7+y))
     shot(name,915,412,False,32,2.4)
-J={'wheel':wheel,'hub':hub,'knob':knob,'sel':lambda:[sel_range(1),sel_range(0),sel_split(1),sel_split(0)],
+J={'wheel':wheel,'hub':hub,'knob':knob,'mid':lambda:sel_range(.5),'sel':lambda:[sel_range(1),sel_range(0),sel_split(1),sel_split(0)],
 'ped':lambda:[pedal('pedal',62,112,0),pedal('gas',62,156,1)],'tab':lambda:[rocker(1),rocker(0),valve('park','yellow',[(0,.56),(.56,0),(0,-.56),(-.56,0)][::-1]),valve('trail','red',[(.54*cos(radians(22.5+45*i)),.54*sin(radians(22.5+45*i))) for i in range(8)]),motor(1),motor(0)],
 'bg1':lambda:bg('bg1',[(13,13,68,386,16),(754,13,68,386,16),(834,13,68,386,16),(403,13,339,386,16),(93,13,60,46,12),(161,13,96,46,12),(265,13,60,46,12),(333,13,58,46,12)],[(104,82),(380,82),(104,388),(380,388)]),
 'bg2':lambda:bg('bg2',[(13,13,168,187,16),(13,212,168,187,16),(692,13,210,170,16),(692,195,210,96,16),(692,303,210,96,16)],[])}

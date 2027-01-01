@@ -21,6 +21,7 @@ type vjoy struct {
 	setAxis, setBtn, acquire, relinquish *syscall.LazyProc
 	last                                 State
 	first                                bool
+	buttons                              int // de 32 a 128
 }
 
 func openVJoy() (Pad, error) {
@@ -46,11 +47,12 @@ func openVJoy() (Pad, error) {
 	} else if on == 0 {
 		return nil, errors.New("vJoy está instalado pero apagado. Abre \"Configure vJoy\" y marca \"Enable vJoy\"")
 	}
-	const fix = "Abre \"Configure vJoy\", dispositivo 1: marca los ejes X, Y, Z y Rx, pon 32 botones y pulsa Apply"
-	if n, err := call("GetVJDButtonNumber", device); err != nil {
+	const fix = "Abre \"Configure vJoy\", dispositivo 1: marca los ejes X, Y, Z y Rx, pon 128 botones y pulsa Apply"
+	n, err := call("GetVJDButtonNumber", device)
+	if err != nil {
 		return nil, err
-	} else if n < 30 {
-		return nil, fmt.Errorf("vJoy tiene %d botones y hacen falta 32. %s", n, fix)
+	} else if n < 32 {
+		return nil, fmt.Errorf("vJoy tiene %d botones y hacen falta al menos 32. %s", n, fix)
 	}
 	for _, a := range axes {
 		if ok, err := call("GetVJDAxisExist", device, a.id); err != nil {
@@ -64,7 +66,7 @@ func openVJoy() (Pad, error) {
 	} else if ok == 0 {
 		return nil, errors.New("otro programa está usando el dispositivo 1 de vJoy. Ciérralo y vuelve a abrir este")
 	}
-	v := &vjoy{setAxis: d.NewProc("SetAxis"), setBtn: d.NewProc("SetBtn"), acquire: d.NewProc("AcquireVJD"), relinquish: d.NewProc("RelinquishVJD"), first: true}
+	v := &vjoy{setAxis: d.NewProc("SetAxis"), setBtn: d.NewProc("SetBtn"), acquire: d.NewProc("AcquireVJD"), relinquish: d.NewProc("RelinquishVJD"), first: true, buttons: min(int(n), maxButtons)}
 	for _, p := range []*syscall.LazyProc{v.setAxis, v.setBtn} {
 		if err := p.Find(); err != nil {
 			return nil, err
@@ -104,9 +106,13 @@ func (v *vjoy) Apply(s State) error {
 			set(v.setAxis, now[i], device, a.id)
 		}
 	}
-	for b := 0; b < 30; b++ {
-		if n := s.Buttons >> b & 1; v.first || n != v.last.Buttons>>b&1 {
-			set(v.setBtn, uintptr(n), device, uintptr(b+1))
+	for b := 1; b <= v.buttons; b++ { // los que vJoy no tiene se saltan
+		if on := s.Buttons.has(b); v.first || on != v.last.Buttons.has(b) {
+			n := uintptr(0)
+			if on {
+				n = 1
+			}
+			set(v.setBtn, n, device, uintptr(b))
 		}
 	}
 	v.last, v.first = s, false
@@ -135,16 +141,32 @@ func (v *vjoy) findIdle(d *syscall.LazyDLL) {
 			v.idle = append(v.idle, [4]uintptr{v.setAxis.Addr(), 16385, device, id})
 		}
 	}
-	for _, k := range [][2]string{{"GetVJDContPovNumber", "SetContPov"}, {"GetVJDDiscPovNumber", "SetDiscPov"}} {
-		set := d.NewProc(k[1])
-		if set.Find() != nil {
-			continue
-		}
-		for n := int32(1); n <= min(count(k[0], device), 4); n++ {
-			v.idle = append(v.idle, [4]uintptr{set.Addr(), 0xFFFFFFFF, device, uintptr(n)}) // -1: suelta
+	for _, p := range povs(d) {
+		if p.set.Find() == nil {
+			v.idle = append(v.idle, [4]uintptr{p.set.Addr(), 0xFFFFFFFF, device, p.n}) // -1: suelta
 		}
 	}
 }
+
+type pov struct {
+	set *syscall.LazyProc
+	n   uintptr
+}
+
+// povs da las crucetas que tiene vJoy, continuas o de 4 direcciones; ninguna si no las usa.
+func povs(d *syscall.LazyDLL) (out []pov) {
+	for _, k := range [][2]string{{"GetVJDContPovNumber", "SetContPov"}, {"GetVJDDiscPovNumber", "SetDiscPov"}} {
+		if p := d.NewProc(k[0]); p.Find() == nil {
+			r, _, _ := p.Call(device)
+			for n := int32(1); n <= min(int32(r), 4); n++ {
+				out = append(out, pov{d.NewProc(k[1]), uintptr(n)})
+			}
+		}
+	}
+	return
+}
+
+func (v *vjoy) Buttons() int { return v.buttons }
 
 // Release libera el dispositivo, si la DLL sabe hacerlo.
 func (v *vjoy) Release() error {
