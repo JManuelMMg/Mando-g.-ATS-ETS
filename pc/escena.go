@@ -106,10 +106,12 @@ func (s *scene) paint(v Look) image.Rectangle {
 		wheel, gas, brake, clutch, slot int
 		gear                            string
 		box                             uint8
+		model                           uint8
+		seq                             bool
 		high, split, on                 bool
 		lit                             uint32
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11 | shifts)}
+	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11 | shifts)}
 	var bottom any = v.Lit &^ shifts
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
@@ -322,85 +324,59 @@ func (s *scene) cabin(v Look) {
 	s.box(170, 382, 314, 394, 6, 0xFF0B0504)
 	x := wheelX + deg/450*58
 	s.box(x-12, 384, x+12, 392, 4, amber)
-	s.chip(v.Box)
-	switch v.Box {
-	case sequential, other:
-		s.sequence(v)
-	case automatic:
+	s.chip(v.Box, v.Model)
+	s.mode(v.Sequential)
+	m := modelOf(v.Box, v.Model)
+	switch {
+	case m != nil && v.Sequential:
+		s.simple(v, m.id())
+	case m != nil:
+		s.gears(v, m)
+	case v.Box == sequential || v.Box == other: // app 1.1: no dice el modelo
+		s.simple(v, "MARCHA")
+	case v.Box == automatic && v.Sequential:
+		s.manual(v)
+	case v.Box == automatic:
 		s.selector(v)
+	case v.Sequential:
+		s.stepsH(v)
 	default:
 		s.plaque(v.Box)
 		s.lever(v)
 	}
 }
 
-// chip dice qué caja usa el teléfono. El modelo de las secuenciales no viaja.
-func (s *scene) chip(box uint8) {
+// chip dice qué caja usa el teléfono. Las apps 1.0 y 1.1 no mandan el modelo.
+func (s *scene) chip(box, number uint8) {
 	s.key(92, 350, 68, 47, "", 1, false)
 	top, name, size := "EATON", "", 23.
-	switch box {
-	case sequential:
+	m := modelOf(box, number)
+	switch {
+	case m != nil:
+		top, name = m.brand, m.number
+	case box == sequential:
 		top, name, size = "CAJA", "SECUENCIAL", 13.5
-	case automatic:
+	case box == automatic:
 		top, name = "AUTO", "R N D"
-	case eaton10:
+	case box == eaton10:
 		name = "10"
-	case eaton13:
+	case box == eaton13:
 		name = "13"
-	case eaton18:
+	case box == eaton18:
 		name = "18"
-	case other:
+	default:
 		top, name = "CAJA", "OTRA"
 	}
-	s.text(top, 126, 363, 15, cream, s.narrow, center)
+	brand := 15.
+	if len(top) > 8 {
+		brand = 12.5
+	}
+	s.text(top, 126, 363, brand, cream, s.narrow, center)
 	s.text(name, 126, 383, size, amber, s.narrow, center)
 }
 
-const leverX, leverY, leverTravel = 653., 206., 72.
-
-// sequence es la palanca de subir y bajar, con las medidas de drawSequence en la app.
-func (s *scene) sequence(v Look) {
-	up, down, n := v.lit(31), v.lit(32), v.lit(2)
-	s.box(421, 31, 566, 195, 12, 0xFF000000)
-	s.frame(421, 31, 566, 195, 12, 2, chrome)
-	s.text("MARCHA", 493.5, 52, 17, dim, s.narrow, center)
-	s.text(v.Gear, 493.5, 124, 92, amber, s.narrow, center)
-	s.key(421, 211, 145, 166, "", 1, n)
-	s.text("N", 493.5, 281, 88, pick(n, ink, cream), s.narrow, center)
-	s.text("MANTÉN: EMPAREJAR", 493.5, 353, 16, pick(n, ink, dim), s.narrow, center)
-	s.triangle(leverX, 48, -1, pick(up, amber, cream))
-	s.text("SUBIR", leverX, 74, 20, pick(up, amber, cream), s.narrow, center)
-	s.triangle(leverX, 364, 1, pick(down, amber, cream))
-	s.text("BAJAR", leverX, 338, 20, pick(down, amber, cream), s.narrow, center)
-	s.box(leverX-11, leverY-100, leverX+11, leverY+100, 11, 0xFF000000)
-	s.frame(leverX-11, leverY-100, leverX+11, leverY+100, 11, 2, chrome)
-	y := leverY
-	if up && !down {
-		y -= leverTravel
-	} else if down && !up {
-		y += leverTravel
-	}
-	s.shadow(leverX, y+8, 58)
-	s.disc(leverX, y, 45, 0xFFD5D7D9)
-	s.pic("knob.webp", leverX-42, y-42, 84, 84)
-}
-
 func (s *scene) triangle(x, y, dir float64, col uint32) {
-	s.fill(new(path).move(x, y+dir*11).line(x-17, y-dir*11).line(x+17, y-dir*11), image.NewUniform(argb(col)))
-}
-
-// selector es la automática: R, N, D y cambio manual.
-func (s *scene) selector(v Look) {
-	for i, g := range [3]string{"R", "N", "D"} {
-		y, on := 31+float64(i)*118, v.Gear == g
-		s.key(421, y, 145, 110, g, 76, on)
-	}
-	for i, g := range [2][2]string{{"+", "SUBIR"}, {"−", "BAJAR"}} {
-		y, on := 31+float64(i)*177, v.lit(31+i)
-		s.key(582, y, 142, 169, "", 1, on)
-		s.text(g[0], 653, y+68, 96, pick(on, ink, cream), s.narrow, center)
-		s.text(g[1], 653, y+138, 20, pick(on, ink, cream), s.narrow, center)
-	}
+	s.fill(new(path).move(x, y+dir*8).line(x-12.4, y-dir*8).line(x+12.4, y-dir*8), image.NewUniform(argb(col)))
 }
 
 func (s *scene) pedal(x float64, name string, pct int, gas bool) {

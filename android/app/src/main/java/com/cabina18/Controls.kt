@@ -151,6 +151,7 @@ class Pulses {
 object Packet {
     const val SIZE = 20
     const val SIZE2 = 25
+    const val SIZE3 = 27
     private const val GEAR = 4
     private fun unit(v: Float) = (v.coerceIn(0f, 1f) * 65535).roundToInt().toShort()
 
@@ -159,11 +160,20 @@ object Packet {
             .putShort(unit(.5f + wheelDeg / (2 * Wheel.MAX)))
             .putShort(unit(gas)).putShort(unit(brake)).putShort(unit(clutch)).putInt(buttons).array()
 
-    /** Versión 2: lo mismo más el tipo de caja y la marcha, en 4 letras Latin-1 rellenas con ceros. */
+    /** Versión 2, la de la app 1.1: lo mismo más el tipo de caja y la marcha, en 4 letras Latin-1 rellenas con ceros. */
     fun encode2(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int, box: Int, gear: String): ByteArray {
         val b = encode(seq, wheelDeg, gas, brake, clutch, buttons).copyOf(SIZE2)
         b[3] = 2; b[SIZE] = box.toByte()
-        gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, SIZE + 1, 0, minOf(gear.length, GEAR))
+        putGear(b, SIZE + 1, gear)
         return b
     }
+
+    /** Versión 3, la que usa la app: caja, modelo (desde 1, o 0), modo (1 secuencial) y marcha. */
+    fun encode3(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int, box: Int, model: Int, sequential: Boolean, gear: String): ByteArray {
+        val b = encode(seq, wheelDeg, gas, brake, clutch, buttons).copyOf(SIZE3)
+        b[3] = 3; b[SIZE] = box.toByte(); b[SIZE + 1] = model.toByte(); b[SIZE + 2] = if (sequential) 1 else 0
+        putGear(b, SIZE + 3, gear)
+        return b
+    }
+    private fun putGear(b: ByteArray, at: Int, gear: String) { gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, at, 0, minOf(gear.length, GEAR)) }
 }

@@ -11,6 +11,7 @@ const (
 	port        = 28460
 	packetSize  = 20 // versión 1: la app anterior, siempre Eaton 18
 	packetSize2 = 25 // versión 2: agrega el tipo de caja y la marcha
+	packetSize3 = 27 // versión 3: agrega el modelo y el modo
 	timeout     = 500 * time.Millisecond
 	ackEvery    = 250 * time.Millisecond
 )
@@ -21,6 +22,8 @@ type State struct {
 	Wheel, Gas, Brake, Clutch uint16
 	Buttons                   uint32
 	Box                       uint8  // tipo de caja, de 1 a 6; 0 si no se sabe
+	Model                     uint8  // modelo de las cajas 1 y 6, desde 1; 0 si no tiene o no se sabe
+	Sequential                bool   // modo secuencial
 	Gear                      string // marcha que muestra el teléfono
 }
 
@@ -51,6 +54,15 @@ func decode(b []byte) (State, error) {
 		var ok bool
 		s.Box = b[20]
 		if s.Gear, ok = gearText(b[21:]); !ok || s.Box < sequential || s.Box > other {
+			return State{}, bad
+		}
+	case b[3] == 3 && len(b) == packetSize3:
+		g, ok := gearText(b[23:])
+		s.Box, s.Model, s.Sequential, s.Gear = b[20], b[21], b[22] == 1, g
+		// Las cajas 1 y 6 llevan modelo; las demás, 0.
+		if !ok || s.Box < sequential || s.Box > other || b[22] > 1 ||
+			(modelOf(s.Box, s.Model) != nil) != (len(models[s.Box]) > 0) || len(models[s.Box]) == 0 && s.Model != 0 ||
+			!validGear(s.Box, s.Model, s.Sequential, s.Gear) {
 			return State{}, bad
 		}
 	default:

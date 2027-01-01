@@ -29,7 +29,16 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 - **Eaton 13:** fuera de 5 a 8 no se manda el botón 8, y al entrar en rango bajo el splitter vuelve a L.
 - **Cambio de caja:** solo en neutral y sin gas. Reinicia la palanca, el rango y el splitter, suelta lo sostenido y borra los pulsos pendientes.
 
-**Protocolo, versión 2 (25 bytes):** los 20 de la versión 1 con el número de versión en 2, tipo de caja u8 (1 secuencial, 2 automática, 3 Eaton 10, 4 Eaton 13, 5 Eaton 18, 6 otras) y marcha en 4 bytes Latin-1 rellenos con ceros. La PC rechaza otro tamaño, otro tipo o una marcha con algo que no sea A-Z, 0-9 o `·`. La versión 1 sigue valiendo y cuenta como Eaton 18. El modelo no viaja, así que la PC no lo muestra.
+**Protocolo, versión 2 (25 bytes):** los 20 de la versión 1 con el número de versión en 2, tipo de caja u8 (1 secuencial, 2 automática, 3 Eaton 10, 4 Eaton 13, 5 Eaton 18, 6 otras) y marcha en 4 bytes Latin-1 rellenos con ceros. La PC rechaza otro tamaño, otro tipo o una marcha con algo que no sea A-Z, 0-9 o `·`. La versión 1 sigue valiendo y cuenta como Eaton 18.
+
+## Placas y modo secuencial (versión 1.2)
+- **Placas:** `Model.groups` reparte las marchas en columnas y `CabinView.kt` las dibuja. `pc/cajas.go` repite la lista de modelos **en el mismo orden**, porque el paquete lleva el número de lugar; `pc/placas.go` repite el dibujo.
+- **Modo:** `Cab` guarda qué cajas van en SECUENCIAL (preferencia `modos`, por ejemplo `1,5`). En ese modo las H usan `Sequence` con `Box.steps` y `packet()` no incluye nunca los botones de `Shifter`. Cambiar de modo sigue la regla de cambiar de caja.
+- **Automática en secuencial:** muestra M. La app no sabe la marcha y no la inventa.
+
+**Protocolo, versión 3 (27 bytes):** los 20 de la versión 1 con el número de versión en 3, tipo de caja u8, modelo u8 (lugar en la lista desde 1; 0 en las cajas sin modelos), modo u8 (0 palanca, 1 secuencial) y marcha en 4 bytes. La PC rechaza el paquete si un campo no vale o si esa marcha no existe en esa caja, modelo y modo. Acepta también las versiones 1 y 2.
+
+**Prueba cruzada:** `GearboxTest.kt` escribe `android/app/build/paquetes.bin` con un paquete por marcha de cada caja y modo. `PAQUETES=ruta go test ./...` comprueba que la PC los acepte todos.
 
 ## Ventana de la PC
 Solo muestra lo que llega del teléfono; no manda nada de vuelta, así que no cambian la app ni el protocolo. Los botones 11 en adelante viajan como pulsos, por lo que se ve el toque y no si el interruptor quedó encendido.

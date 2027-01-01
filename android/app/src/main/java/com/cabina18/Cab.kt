@@ -1,10 +1,17 @@
 package com.cabina18
 
 /** Estado de toda la cabina, sin nada de Android: lo que se pinta y lo que se envía. */
-class Cab(choice: Choice = Choice.FACTORY) {
+class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     var choice = choice; private set
+    private val sequentialBoxes = modes.toMutableSet()
+    /** Cajas que van en modo SECUENCIAL, para guardarlas. */
+    val modes: Set<Box> get() = sequentialBoxes
+    /** La caja actual está en modo SECUENCIAL. */
+    val sequential get() = choice.box in sequentialBoxes
+    /** Se maneja subiendo y bajando: las cajas 1 y 6 siempre, las demás en SECUENCIAL. */
+    val stepped get() = sequential || choice.box.isSequence
     var shifter = Shifter(choice.box); private set
-    private var sequence = choice.model?.let { Sequence(it) }
+    private var sequence = newSequence()
     private var selector = "N"
     val lever = PushLever()
     val wheel = Wheel()
@@ -22,31 +29,48 @@ class Cab(choice: Choice = Choice.FACTORY) {
     private var seq = 0
 
     val gear: String get() = when {
+        sequence != null -> sequence!!.gear
         choice.box.isH -> shifter.gear
-        choice.box == Box.AUTOMATIC -> selector
-        else -> sequence!!.gear
+        else -> selector
     }
 
-    /** Por qué no se puede cambiar de caja ahora, o null si se puede. */
-    val blocked: String? get() = when {
-        gas > 0 -> "Suelta el gas para cambiar de caja"
-        gear != "N" || choice.box.isH && shifter.row >= 0 -> "Pon neutral para cambiar de caja"
+    private fun newSequence() = (choice.model?.let { it.forward to it.reverse } ?: if (sequential) choice.box.steps else null)?.let { Sequence(it.first, it.second) }
+
+    /** Por qué no se puede cambiar de caja o de modo ahora, o null si se puede. */
+    fun blocked(what: String = "caja"): String? = when {
+        gas > 0 -> "Suelta el gas para cambiar de $what"
+        gear != "N" || choice.box.isH && shifter.row >= 0 -> "Pon neutral para cambiar de $what"
         else -> null
     }
 
     /** Cambia de caja y deja todo suelto y en neutral. Devuelve el motivo si no se puede. */
     fun choose(new: Choice): String? {
-        blocked?.let { return it }
-        choice = new
-        shifter = Shifter(new.box); sequence = new.model?.let { Sequence(it) }; selector = "N"
-        shifts.clear(); shiftPulse.clear(); pulses.clear()
-        releaseAll()
+        blocked()?.let { return it }
+        choice = new; reset()
         return null
     }
 
-    /** Secuencial: sube o baja una marcha. En el tope no manda nada. */
-    fun shift(up: Boolean) { if (sequence!!.step(up)) shifts.add(if (up) Btn.SHIFT_UP else Btn.SHIFT_DOWN) }
-    fun neutral() { sequence!!.neutral(); shifts.add(Btn.NEUTRAL) }
+    /** Pasa la caja actual de PALANCA a SECUENCIAL o al revés, con la misma regla. */
+    fun toggleMode(): String? {
+        blocked("modo")?.let { return it }
+        if (!sequentialBoxes.remove(choice.box)) sequentialBoxes.add(choice.box)
+        reset()
+        return null
+    }
+
+    private fun reset() {
+        shifter = Shifter(choice.box); sequence = newSequence(); selector = "N"
+        shifts.clear(); shiftPulse.clear(); pulses.clear()
+        releaseAll()
+    }
+
+    /** Sube o baja una marcha. En el tope no manda nada. La automática pasa a M: cuál marcha lleva lo sabe solo el juego. */
+    fun shift(up: Boolean) {
+        val s = sequence
+        if (s == null) selector = "M" else if (!s.step(up)) return
+        manual(up)
+    }
+    fun neutral() { sequence?.neutral(); selector = "N"; shifts.add(Btn.NEUTRAL) }
     /** Olvida lo pendiente y deja la app y el juego en neutral. */
     fun resync() { shifts.clear(); neutral() }
 
@@ -82,8 +106,8 @@ class Cab(choice: Choice = Choice.FACTORY) {
     fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish() or shiftPulse.finish()) }
 
     private fun packet(pulsed: Int): ByteArray {
-        var b = pulsed or if (choice.box.isH) shifter.buttons() else 0
+        var b = pulsed or if (choice.box.isH && !sequential) shifter.buttons() else 0
         held.forEach { b = b or bit(it) }
-        return Packet.encode2(seq++, wheel.angle, gas, brake, clutch, b, choice.box.id, gear)
+        return Packet.encode3(seq++, wheel.angle, gas, brake, clutch, b, choice.box.id, choice.modelNumber, sequential, gear)
     }
 }

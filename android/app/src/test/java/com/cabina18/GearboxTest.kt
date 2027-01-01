@@ -109,6 +109,70 @@ class GearboxTest {
         assertArrayEquals(byteArrayOf(67, 49, 56, 2, 0, 0, 1, 2, -128, 0, -1, -1, 0, 0, -128, 0, -128, 0, 0, 1, 1, 76, 50, 49, 0), b)
         assertArrayEquals(byteArrayOf(5, 76, 79, 0xB7.toByte(), 76), Packet.encode2(0, 0f, 0f, 0f, 0f, 0, 5, "LO·L").copyOfRange(20, 25))
     }
+    private fun walk(cab: Cab, forward: List<String>, reverse: List<String>) {
+        for (g in forward + forward.last()) { cab.up(); assertEquals(g, cab.gear) }
+        for (g in forward.dropLast(1).reversed() + "N" + reverse + reverse.last()) { cab.down(); assertEquals(g, cab.gear) }
+        cab.neutral(); assertEquals("N", cab.gear)
+        // Solo 31, 32 y 2, sin perder ninguno.
+        assertEquals(List(forward.size) { 31 } + List(forward.size + reverse.size) { 32 } + 2, cab.presses())
+    }
+    @Test fun `modo secuencial de las H, marchas, limites y solo botones 31, 32 y 2`() {
+        walk(Cab(Choice(Box.EATON10), setOf(Box.EATON10)), (1..10).map { "$it" }, listOf("RL", "RH"))
+        walk(Cab(Choice(Box.EATON13), setOf(Box.EATON13)), "L 1 2 3 4 5L 5H 6L 6H 7L 7H 8L 8H".split(" "), listOf("RL", "RH"))
+        walk(Cab(Choice(Box.EATON18), setOf(Box.EATON18)), "LL LH 1L 1H 2L 2H 3L 3H 4L 4H 5L 5H 6L 6H 7L 7H 8L 8H".split(" "), "R1L R1H R2L R2H".split(" "))
+    }
+    @Test fun `en secuencial la H no manda nada aunque se mueva`() {
+        for (b in listOf(Box.EATON10, Box.EATON13, Box.EATON18)) {
+            val c = Cab(Choice(b), setOf(b)); c.shifter.toggleRange(); c.shifter.toggleSplit(); c.shifter.go(4)
+            assertEquals(0, buttons(c.frame(16)))
+        }
+    }
+    @Test fun `automatica en secuencial muestra M y no un numero`() {
+        val c = Cab(Choice(Box.AUTOMATIC), setOf(Box.AUTOMATIC)); assertEquals("N", c.gear)
+        c.up(); c.up(); c.down(); assertEquals("M", c.gear); assertNotNull(c.toggleMode()); c.resync(); assertEquals("N", c.gear)
+        assertEquals(listOf(2), c.presses())
+    }
+    @Test fun `cambiar de modo borra lo pendiente y lo sostenido`() {
+        val c = Cab(); c.shifter.toggleRange(); c.shifter.toggleSplit(); c.held.add(Btn.HORN); c.toggle(Btn.LIGHTS)
+        assertNull(c.toggleMode()); assertEquals(emptyList<Int>(), c.presses(100)); c.up(); c.neutral()
+        assertNull(c.toggleMode()); assertEquals(emptyList<Int>(), c.presses(100)); assertFalse(c.shifter.high)
+        c.shifter.go(3); assertNotNull(c.toggleMode()); assertFalse(c.sequential)
+    }
+    @Test fun `los modos guardados, y lo dañado vuelve a palanca`() {
+        assertEquals(setOf(Box.SEQUENTIAL, Box.EATON18), Modes.load(Modes.save(setOf(Box.EATON18, Box.SEQUENTIAL))))
+        listOf(null, "", "9", "x,,").forEach { assertEquals(emptySet<Box>(), Modes.load(it)) }
+    }
+    @Test fun `los grupos de la placa cubren todas las marchas`() {
+        (Model.RAIDEN + Model.OTHERS).forEach { assertEquals(it.id, it.forward.size, it.groups.sumOf { g -> g.second }) }
+        assertEquals(listOf("BAJAS" to 7, "MEDIAS" to 7, "ALTAS" to 7), raiden(21).groups)
+    }
+    @Test fun `cada marcha secuencial cae en su casilla de la H`() {
+        fun cells(b: Box) = b.steps!!.first.joinToString(" ") { g -> b.place(g)!!.let { "${it.first}${if (it.second) "+" else ""}" } }
+        assertEquals("2 3 4 5 6 2+ 3+ 4+ 5+ 6+", cells(Box.EATON10)); assertEquals("2 3 4 5 6 3+ 3+ 4+ 4+ 5+ 5+ 6+ 6+", cells(Box.EATON13))
+        assertEquals("2 2 3 3 4 4 5 5 6 6 3+ 3+ 4+ 4+ 5+ 5+ 6+ 6+", cells(Box.EATON18))
+        assertEquals(listOf(1 to false, 1 to false, 1 to true, 1 to true), Box.EATON18.steps!!.second.map { Box.EATON18.place(it) }); assertNull(Box.EATON18.place("N"))
+    }
+    /** Los mismos bytes están en pc/cajas_test.go. */
+    @Test fun `paquete version 3 exacto`() {
+        val b = Packet.encode3(258, 0f, 1f, 0f, .5f, bit(31), 1, 8, true, "L21")
+        assertArrayEquals(byteArrayOf(67, 49, 56, 3, 0, 0, 1, 2, -128, 0, -1, -1, 0, 0, -128, 0, 64, 0, 0, 0, 1, 8, 1, 76, 50, 49, 0), b)
+        val f = Cab(Choice(Box.SEQUENTIAL)).frame(16); assertEquals(Packet.SIZE3, f.size); assertEquals(listOf<Byte>(3, 1, 8, 0, 'N'.code.toByte()), listOf(f[3], f[20], f[21], f[22], f[23]))
+    }
+    /** Un paquete real por cada marcha de cada caja y modo; pc/cajas_test.go los lee con PAQUETES. */
+    @Test fun `paquetes de todas las marchas para la PC`() {
+        val out = java.io.ByteArrayOutputStream()
+        for (b in Box.entries) for (m in b.models.ifEmpty { listOf(null) }) for (seq in listOf(false, true)) {
+            fun cab() = Cab(Choice(b, m), if (seq) setOf(b) else emptySet())
+            fun Cab.put() = repeat(3) { out.write(frame(150)) }
+            if (cab().stepped) { val c = cab(); repeat(30) { c.up(); c.put() }; repeat(40) { c.down(); c.put() }; c.neutral(); c.put() }
+            else if (b == Box.AUTOMATIC) { val c = cab(); for (g in listOf("R", "N", "D")) { c.select(g); c.put() }; c.manual(true); c.put() }
+            else for (high in listOf(false, true)) for (split in listOf(false, true)) for (slot in 1..6) {
+                val c = cab(); if (high) c.shifter.toggleRange(); c.shifter.go(slot); if (split) c.shifter.toggleSplit(); c.put()
+            }
+        }
+        assertEquals(0, out.size() % Packet.SIZE3)
+        java.io.File("build/paquetes.bin").apply { parentFile!!.mkdirs(); writeBytes(out.toByteArray()) }
+    }
     @Test fun `todas las marchas caben en el paquete`() {
         (Model.RAIDEN + Model.OTHERS).flatMap { it.forward + it.reverse }.forEach { assertTrue(it, it.length <= 4) }
     }

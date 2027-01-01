@@ -15,17 +15,19 @@ const glow = 250 * time.Millisecond
 
 // Panel guarda lo que enseña la ventana. Lo escribe el programa y lo lee la ventana.
 type Panel struct {
-	mu     sync.Mutex
-	state  State
-	box    uint8 // última caja vista: se queda en pantalla aunque el teléfono se pierda
-	until  [32]time.Time
-	phone  string
-	orders chan string // de la ventana al programa: a qué teléfono obedecer
-	phones map[string]found
-	vjoy   string // estado de vJoy, para mostrar
-	ready  bool
-	err    error
-	note   string // aviso del diagnóstico en marcha
+	mu    sync.Mutex
+	state State
+	// Última caja vista: se queda en pantalla aunque el teléfono se pierda.
+	box, model uint8
+	seq        bool
+	until      [32]time.Time
+	phone      string
+	orders     chan string // de la ventana al programa: a qué teléfono obedecer
+	phones     map[string]found
+	vjoy       string // estado de vJoy, para mostrar
+	ready      bool
+	err        error
+	note       string // aviso del diagnóstico en marcha
 }
 
 type found struct {
@@ -88,7 +90,8 @@ type View struct {
 	Wheel              int // grados, de -450 a 450
 	Gas, Brake, Clutch int // por ciento
 	Gear               string
-	Box                uint8
+	Box, Model         uint8
+	Sequential         bool
 	Slot               int  // casilla de la palanca: botón 1 a 6, o 0 en neutral
 	High, Split        bool // rango alto y splitter H
 	Lit                uint32
@@ -111,7 +114,7 @@ func (p *Panel) set(s State, now time.Time) {
 	}
 	p.state = s
 	if s.Box != 0 {
-		p.box = s.Box
+		p.box, p.model, p.seq = s.Box, s.Model, s.Sequential
 	}
 }
 
@@ -145,12 +148,12 @@ func (p *Panel) View(now time.Time) View {
 	v := View{
 		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
-		Gear: s.Gear, Box: p.box, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready, Note: p.note,
+		Gear: s.Gear, Box: p.box, Model: p.model, Sequential: p.seq, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready, Note: p.note,
 	}
 	if v.Box == 0 {
 		v.Box = eaton18
 	}
-	h := v.Box >= eaton10 && v.Box <= eaton18
+	h := isH(v.Box) && !v.Sequential
 	if h {
 		v.Slot, v.High, v.Split = slot(s.Buttons), s.Buttons>>6&1 == 1, s.Buttons>>7&1 == 1
 	}

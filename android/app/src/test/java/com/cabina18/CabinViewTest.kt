@@ -109,7 +109,7 @@ class CabinViewTest {
         assertEquals(CabinView.Screen.CABIN, v.screen); assertTrue("neutral" in v.notice)
     }
     @Test fun `secuencial con gas y volante a la vez`() {
-        cab.choose(Choice(Box.SEQUENTIAL))
+        cab.choose(Choice(Box.SEQUENTIAL)); cab.toggleMode()
         press(0, 868f, 145f); press(1, 242f, 90f); drag(1, 372f, 220f)
         press(2, 653f, 206f); drag(2, 653f, 130f); drag(2, 653f, 120f); drag(2, 653f, 206f); drag(2, 653f, 130f); assertEquals("L2", cab.gear)
         drag(2, 653f, 290f); assertEquals("L1", cab.gear); lift(2); assertEquals(0f, cab.lever.y, 0f)

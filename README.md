@@ -12,7 +12,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 
 ## Qué hace
 - **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
-- **Seis cajas de velocidades:** eliges la de tu camión y la palanca cambia. Ver [Las seis cajas](#las-seis-cajas).
+- **Seis cajas de velocidades:** cada una con su placa y con modo PALANCA o SECUENCIAL. Ver [Las seis cajas](#las-seis-cajas).
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
 - **Ventana en la PC:** se ve igual que el teléfono y muestra en vivo lo que mueves. Es solo para ver; todo se maneja desde el teléfono.
@@ -20,7 +20,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.1. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las seis cajas de la 1.1 solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.2. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -42,33 +42,66 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 | Caja | Cómo se maneja | Ejemplos |
 |---|---|---|
-| **1. Secuencial** | Palanca de subir y bajar, botón N y marcha en grande | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
-| **2. Automática** | R, N, D y botones + y − | Allison, DT12, I-Shift, mDRIVE, PACCAR TX-12, UltraShift, Opticruise |
+| **1. Secuencial** | Placa con todas las marchas, palanca de subir y bajar, N y marcha en grande | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
+| **2. Automática** | Selector R, N, D y botones + y − | Allison, DT12, I-Shift, mDRIVE, PACCAR TX-12, UltraShift, Opticruise |
 | **3. Eaton Fuller 10** | Palanca en H con rango | FRO-15210C, FRO-16210C |
 | **4. Eaton Fuller 13** | H con rango; el splitter solo sirve de 5 a 8 | RTLO-16913A, RTLO-18913A, RTLO-20913A |
 | **5. Eaton Fuller 18** | H con rango y splitter | RTLO-18918B, RTLO-20918B, RTLO-22918B |
-| **6. Otras** | Como la secuencial | Eaton 9, 11 y 15; Maxitorque 5, 6, 10 y 12 |
+| **6. Otras** | Como la 1, con su propia placa | Eaton 9, 11 y 15; Maxitorque 5, 6, 10 y 12 |
 
-| | |
+### Raiden 21
+
+| PALANCA | SECUENCIAL |
 |---|---|
-| ![Secuencial](docs/capturas/caja-1-secuencial.jpg) | ![Automática](docs/capturas/caja-2-automatica.jpg) |
-| ![Eaton 10](docs/capturas/caja-3-eaton-10.jpg) | ![Eaton 13](docs/capturas/caja-4-eaton-13.jpg) |
-| ![Eaton 18](docs/capturas/caja-5-eaton-18.jpg) | ![Otras](docs/capturas/caja-6-otras.jpg) |
+| ![Raiden 21 en palanca](docs/capturas/caja-1-raiden-21-palanca.jpg) | ![Raiden 21 en secuencial](docs/capturas/caja-1-raiden-21-secuencial.jpg) |
 
-**En las cajas 1 y 6, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
+Las 21 marchas están a la vista en tres grupos: **BAJAS** (L1 a L7), **MEDIAS** (L8 a L14) y **ALTAS** (L15 a L21). Se ilumina la marcha puesta y resalta su grupo. Tocar una marcha de la placa no salta a ella: el juego cambia de una en una.
 
-- **Secuencial:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
+### Las demás
+
+| PALANCA | SECUENCIAL |
+|---|---|
+| ![Automática](docs/capturas/caja-2-automatica-palanca.jpg) | ![Automática en secuencial](docs/capturas/caja-2-automatica-secuencial.jpg) |
+| ![Eaton 10](docs/capturas/caja-3-eaton-10-palanca.jpg) | ![Eaton 10 en secuencial](docs/capturas/caja-3-eaton-10-secuencial.jpg) |
+| ![Eaton 13](docs/capturas/caja-4-eaton-13-palanca.jpg) | ![Eaton 13 en secuencial](docs/capturas/caja-4-eaton-13-secuencial.jpg) |
+| ![Eaton 18](docs/capturas/caja-5-eaton-18-palanca.jpg) | ![Eaton 18 en secuencial](docs/capturas/caja-5-eaton-18-secuencial.jpg) |
+| ![Eaton 15](docs/capturas/caja-6-eaton-15-palanca.jpg) | ![Maxitorque 12](docs/capturas/caja-6-maxitorque-12-palanca.jpg) |
+
+La última fila son dos de la caja **6. Otras**, las dos en PALANCA.
+
+### Modo PALANCA o SECUENCIAL
+
+El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar la caja. Cada caja recuerda el suyo; de fábrica todas vienen en PALANCA. Para cambiarlo hay que estar en neutral y sin gas.
+
+| Caja | PALANCA | SECUENCIAL | Al cambiar de modo, en ATS |
+|---|---|---|---|
+| 1. Secuencial y 6. Otras | Placa con todas las marchas y palanca | Número y palanca más grandes | **Nada:** siempre va en *Secuencial* |
+| 2. Automática | Selector R, N, D y botones + y − | Subir, bajar y N; muestra **M** | Pon *Secuencial*. Al volver, *Automática* |
+| 3, 4 y 5. Eaton 10, 13 y 18 | Palanca en H | Subir, bajar y N, con la placa en chico | Pon *Secuencial*. Al volver, *Palanca en H* con la distribución de esa caja |
+
+En SECUENCIAL el teléfono solo manda subir (31), bajar (32) y neutral (2). Si cambias el modo en el teléfono y no en el juego, los cambios no entrarán bien.
+
+Orden de las marchas en SECUENCIAL:
+- **Eaton 10:** 1 a 10. Reversa: RL, RH.
+- **Eaton 13:** L, 1, 2, 3, 4, 5L, 5H, 6L, 6H, 7L, 7H, 8L, 8H. Reversa: RL, RH.
+- **Eaton 18:** LL, LH, 1L, 1H y así hasta 8L, 8H. Reversa: R1L, R1H, R2L, R2H.
+
+### Lo que conviene saber
+
+**Al subir y bajar, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
+
+- **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
-- **Automática:** solo muestra R, N o D, porque la marcha la sabe solo el juego.
+- **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
-La ventana de la PC dibuja la misma caja. De las secuenciales muestra el tipo y la marcha, no el modelo.
+La ventana de la PC dibuja la misma placa, con el modelo, el modo y la marcha del teléfono.
 
-![Las seis cajas en la ventana de la PC](docs/capturas/pc-cajas.png)
+![Las cajas en la ventana de la PC](docs/capturas/pc-cajas.png)
 
 # Instalación
 
-> **¿Ya tenías la 1.0?** Actualiza **juntos** el APK y el `.exe`. La app 1.1 no funciona con el programa viejo. El programa nuevo sí acepta la app 1.0, como Eaton 18. El APK lleva la misma firma, así que se instala encima sin desinstalar.
+> **¿Ya tenías la 1.0 o la 1.1?** Actualiza **juntos** el APK y el `.exe`. La app 1.2 no funciona con un programa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -99,11 +132,11 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 1. En *Opciones > Controles*, elige **vJoy Device** como mando.
 2. Asigna los ejes moviendo cada control en el teléfono: dirección = X, acelerador = Y, freno = Z, embrague = Rx. Si un pedal funciona al revés, marca *invertir*.
-3. Elige el tipo de transmisión y asigna los botones según la caja del teléfono:
+3. Elige el tipo de transmisión y asigna los botones según la caja y el modo del teléfono:
 
 | Caja en el teléfono | Transmisión en ATS | Qué asignar |
 |---|---|---|
-| 1. Secuencial y 6. Otras | **Secuencial** | Subir marcha = 31, bajar marcha = 32, neutral = 2 |
+| 1. Secuencial, 6. Otras y **cualquiera en modo SECUENCIAL** | **Secuencial** | Subir marcha = 31, bajar marcha = 32, neutral = 2 |
 | 2. Automática | **Automática** | Reversa = 1, neutral = 2, drive = 3. Cambio manual: subir = 31, bajar = 32 |
 | 3. Eaton Fuller 10 | **Palanca en H**, distribución Eaton Fuller **10** | Posiciones con 1 a 6, rango = 7 |
 | 4. Eaton Fuller 13 | **Palanca en H**, distribución Eaton Fuller **13** | Posiciones con 1 a 6, rango = 7, splitter = 8 |
@@ -116,7 +149,7 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 > **Ojo, falta comprobarlo en el juego:** R, N y D usan los botones 1, 2 y 3, los mismos de las tres primeras casillas de la H. Si asignas los dos usos a la vez, podrían estorbarse. Si pasa, borra las posiciones de la palanca en H mientras uses una caja sin H, o al revés.
 
-| Botón | Cajas en H (3, 4 y 5) | Cajas 1 y 6 | Caja 2 |
+| Botón | Cajas en H (3, 4 y 5) en PALANCA | Cajas 1 y 6, y todas en SECUENCIAL | Caja 2 en PALANCA |
 |---|---|---|---|
 | 1 | R | – | Reversa |
 | 2 | LO (18), L (13), 1 / 6 (10) | Neutral | Neutral |
@@ -145,7 +178,8 @@ Estos son iguales en todas las cajas:
 
 ## Si algo falla
 - **El punto sigue rojo después de actualizar:** casi siempre es que el `.exe` es el viejo. Ciérralo y abre el nuevo.
-- **La marcha del teléfono no es la del camión (cajas 1 y 6):** mantén pulsado N.
+- **La marcha del teléfono no es la del camión, al subir y bajar:** mantén pulsado N.
+- **Los cambios no entran después de tocar MODO:** pon en ATS la transmisión de ese modo. Ver [Modo PALANCA o SECUENCIAL](#modo-palanca-o-secuencial).
 - **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Hazlo con el juego cerrado o en pausa: al final el programa deja los pedales a la mitad unos segundos. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
 - **El gas queda a fondo en ATS aunque lo sueltes:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *normal*, no *invertido* ni *centrado*.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.

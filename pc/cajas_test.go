@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func TestVersion2RejectsGarbage(t *testing.T) {
 	v2short := pkt(1, 0, 0)
 	v2short[3] = 2
 	for name, b := range map[string][]byte{
-		"corto": ok[:24], "largo": append(bytes.Clone(ok), 0), "versión 1 larga": v1, "versión 3": v3, "versión 2 corta": v2short,
+		"corto": ok[:24], "largo": append(bytes.Clone(ok), 0), "versión 1 larga": v1, "versión 3 corta": v3, "versión 2 corta": v2short,
 		"caja 0": pkt2(1, 0, 0, "N"), "caja 7": pkt2(1, 0, 7, "N"), "sin marcha": pkt2(1, 0, 1, ""),
 		"minúscula": pkt2(1, 0, 1, "l1"), "control": pkt2(1, 0, 1, "L\n1"), "cero en medio": pkt2(1, 0, 1, "L\x001"),
 	} {
@@ -108,6 +109,148 @@ func TestSceneBoxes(t *testing.T) {
 				png.Encode(f, s.img)
 				f.Close()
 			}
+		}
+	}
+}
+
+func pkt3(seq, buttons uint32, box, model, mode byte, gear string) []byte {
+	b := pkt2(seq, buttons, box, gear)
+	b[3] = 3
+	return append(append(bytes.Clone(b[:21]), model, mode), b[21:]...)
+}
+
+// Los mismos bytes que comprueba GearboxTest.kt.
+func TestVersion3Bytes(t *testing.T) {
+	s, err := decode([]byte{67, 49, 56, 3, 0, 0, 1, 2, 128, 0, 255, 255, 0, 0, 128, 0, 64, 0, 0, 0, 1, 8, 1, 76, 50, 49, 0})
+	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: bits(31), Box: sequential, Model: 8, Sequential: true, Gear: "L21"}); err != nil || s != want {
+		t.Fatal(s, err)
+	}
+}
+
+func TestVersion3Fields(t *testing.T) {
+	for name, b := range map[string][]byte{
+		"corto": pkt3(1, 0, 1, 8, 0, "N")[:26], "largo": append(pkt3(1, 0, 1, 8, 0, "N"), 0),
+		"caja 0": pkt3(1, 0, 0, 0, 0, "N"), "caja 7": pkt3(1, 0, 7, 0, 0, "N"),
+		"sin modelo": pkt3(1, 0, 1, 0, 0, "N"), "modelo 10 de Raiden": pkt3(1, 0, 1, 10, 0, "N"), "modelo 8 de otras": pkt3(1, 0, 6, 8, 0, "N"),
+		"modelo en una H": pkt3(1, 0, 5, 1, 0, "N"), "modo 2": pkt3(1, 0, 1, 8, 2, "N"),
+		"sin marcha": pkt3(1, 0, 1, 8, 0, ""), "L22 en la de 21": pkt3(1, 0, 1, 8, 0, "L22"), "M en palanca": pkt3(1, 0, 2, 0, 0, "M"),
+		"D en secuencial": pkt3(1, 0, 2, 0, 1, "D"), "marcha 11 en la de 10": pkt3(1, 0, 3, 0, 0, "11"), "LO·L en secuencial": pkt3(1, 0, 5, 0, 1, "LO·L"),
+	} {
+		if s, err := decode(b); err == nil {
+			t.Errorf("%s: aceptó %+v", name, s)
+		}
+	}
+	good := func(box, model, mode byte, gears ...string) {
+		for _, g := range append(gears, "N") {
+			if s, err := decode(pkt3(1, 0, box, model, mode, g)); err != nil || s.Gear != g {
+				t.Errorf("caja %d modelo %d modo %d: rechazó %s", box, model, mode, g)
+			}
+		}
+	}
+	for box, l := range models {
+		for i, m := range l {
+			n := 0
+			for _, g := range m.groups {
+				n += g.count
+			}
+			if n != len(m.forward) {
+				t.Error("los grupos no cubren", m.id())
+			}
+			good(box, byte(i+1), 0, append(m.forward, m.reverse...)...)
+			good(box, byte(i+1), 1, append(m.forward, m.reverse...)...)
+		}
+	}
+	for box, s := range hSteps {
+		good(box, 0, 1, append(s[0], s[1]...)...)
+	}
+	for box, g := range hGears {
+		good(box, 0, 0, g...)
+	}
+	good(automatic, 0, 0, "R", "D")
+	good(automatic, 0, 1, "M")
+}
+
+// Dibuja todos los modelos en los dos modos y comprueba que no queden restos.
+func TestScenePlates(t *testing.T) {
+	s, now, first := newScene(.75), time.Now(), map[string][]byte{}
+	shot := func(st State) {
+		p := &Panel{}
+		p.setReady("vJoy listo")
+		p.setPhone("192.168.1.35")
+		st.Wheel = 32768
+		p.set(st, now)
+		s.paint(Look{View: p.View(now)})
+		name := fmt.Sprintf("placa-%d-%d-%v", st.Box, st.Model, st.Sequential)
+		if st.Seq == 1 {
+			name += "-L1"
+		}
+		if old, ok := first[name]; ok && !bytes.Equal(old, s.img.Pix) {
+			t.Error("quedaron restos en", name)
+		} else if !ok {
+			for n, old := range first {
+				if bytes.Equal(old, s.img.Pix) {
+					t.Error(name, "se ve igual que", n)
+				}
+			}
+		}
+		first[name] = bytes.Clone(s.img.Pix)
+		if dir := os.Getenv("CAPTURAS"); dir != "" {
+			f, err := os.Create(filepath.Join(dir, name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			png.Encode(f, s.img)
+		}
+	}
+	for range 2 {
+		for i := range models[sequential] { // misma marcha: cambia solo el modelo o el modo
+			shot(State{Box: sequential, Model: uint8(i + 1), Gear: "L1", Seq: 1})
+			shot(State{Box: sequential, Model: uint8(i + 1), Gear: "L1", Seq: 1, Sequential: true})
+		}
+		for _, seq := range []bool{false, true} {
+			for _, box := range []uint8{sequential, other} {
+				for i, m := range models[box] {
+					shot(State{Box: box, Model: uint8(i + 1), Sequential: seq, Gear: m.forward[len(m.forward)*3/7-1]})
+				}
+			}
+			shot(State{Box: automatic, Sequential: seq, Gear: map[bool]string{true: "M", false: "D"}[seq], Buttons: bits(32)})
+		}
+		for box, g := range map[uint8]string{eaton10: "9", eaton13: "7H", eaton18: "R2L"} {
+			shot(State{Box: box, Sequential: true, Gear: g, Buttons: bits(31)})
+		}
+	}
+}
+
+func TestPlace(t *testing.T) {
+	for _, c := range []struct {
+		box  uint8
+		gear string
+		slot int
+		high bool
+	}{{eaton10, "10", 6, true}, {eaton10, "RH", 1, true}, {eaton13, "L", 2, false}, {eaton13, "4", 6, false}, {eaton13, "5L", 3, true},
+		{eaton18, "LH", 2, false}, {eaton18, "1H", 3, false}, {eaton18, "8H", 6, true}, {eaton18, "R1H", 1, false}, {eaton18, "R2L", 1, true}, {eaton18, "N", 0, false}} {
+		if n, h := place(c.box, c.gear); n != c.slot || h != c.high {
+			t.Errorf("%+v: %d %v", c, n, h)
+		}
+	}
+}
+
+// Con PAQUETES=archivo lee lo que escribió la app (GearboxTest.kt): un paquete por marcha de cada caja y modo.
+func TestEveryAppPacket(t *testing.T) {
+	file := os.Getenv("PAQUETES")
+	if file == "" {
+		t.Skip("sin PAQUETES")
+	}
+	b, err := os.ReadFile(file)
+	if err != nil || len(b) < 500*packetSize3 || len(b)%packetSize3 != 0 {
+		t.Fatal(len(b), err)
+	}
+	for ; len(b) > 0; b = b[packetSize3:] {
+		if s, err := decode(b[:packetSize3]); err != nil {
+			t.Errorf("rechazó %v", b[:packetSize3])
+		} else if s.Sequential && s.Buttons&^bits(2, 31, 32) != 0 {
+			t.Errorf("botón de la H en secuencial: %+v", s)
 		}
 	}
 }
