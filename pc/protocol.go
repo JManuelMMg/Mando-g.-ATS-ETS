@@ -32,7 +32,16 @@ func decode(b []byte) (State, error) {
 }
 
 // Pad es el mando virtual.
-type Pad interface{ Apply(State) error }
+type Pad interface {
+	Apply(State) error
+	Release() error // deja el mando libre; después no se usa más
+}
+
+// release suelta todos los controles y libera el mando.
+func release(p Pad) error {
+	err := p.Apply(neutral)
+	return errors.Join(err, p.Release())
+}
 
 // Session decide a qué teléfono se obedece y cuándo soltar los controles.
 type Session struct {

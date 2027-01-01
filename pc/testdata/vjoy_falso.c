@@ -10,3 +10,4 @@ API BOOL GetVJDAxisExist(UINT id, UINT axis) { return TRUE; }
 API BOOL AcquireVJD(UINT id) { log_("acquire", 0, id, 0); return TRUE; }
 API BOOL SetAxis(LONG v, UINT id, UINT axis) { log_("axis", v, id, axis); return TRUE; }
 API BOOL SetBtn(BOOL v, UINT id, UCHAR b) { log_("btn", v, id, b); return TRUE; }
+API VOID RelinquishVJD(UINT id) { log_("relinquish", 0, id, 0); }

@@ -3,11 +3,14 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"net"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -16,7 +19,16 @@ func main() {
 	flag.Parse()
 	fmt.Println("CABINA 18 - programa para la PC")
 	fmt.Println()
-	if err := run(*test); err != nil {
+	// Ctrl+C llega como Interrupt; la X de la ventana, como SIGTERM. Con la X,
+	// Windows espera unos segundos a que el proceso termine y luego lo mata.
+	base, end := context.WithCancel(context.Background())
+	ctx, unhook := signal.NotifyContext(base, os.Interrupt, syscall.SIGTERM)
+	done := make(chan struct{})
+	onSessionEnd(func() { end(); <-done })
+	err := run(ctx, *test)
+	close(done)
+	unhook() // desde aquí Ctrl+C y la X cierran sin más
+	if err != nil {
 		fmt.Println("\nERROR:", err)
 		fmt.Println("\nPresiona Enter para cerrar.")
 		bufio.NewReader(os.Stdin).ReadString('\n')
@@ -24,7 +36,7 @@ func main() {
 	}
 }
 
-func run(test bool) error {
+func run(ctx context.Context, test bool) error {
 	var pad Pad = &printPad{}
 	if !test {
 		p, err := openVJoy()
@@ -36,7 +48,8 @@ func run(test bool) error {
 	}
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: port})
 	if err != nil {
-		return fmt.Errorf("no pude abrir el puerto %d (¿ya está abierto el programa?): %w", port, err)
+		err = fmt.Errorf("no pude abrir el puerto %d (¿ya está abierto el programa?): %w", port, err)
+		return errors.Join(err, release(pad))
 	}
 	defer conn.Close()
 	fmt.Println("Esperando el teléfono. Si no conecta solo, escribe en la app una de estas IP:")
@@ -44,12 +57,15 @@ func run(test bool) error {
 		fmt.Println("   ", ip)
 	}
 	fmt.Println("\nDeja esta ventana abierta mientras juegas.")
-	return serve(conn, &Session{pad: pad}, func(s string) { fmt.Println(s) })
+	return serve(ctx, conn, &Session{pad: pad}, func(s string) { fmt.Println(s) })
 }
 
-func serve(conn *net.UDPConn, s *Session, log func(string)) error {
+// serve atiende al teléfono hasta que se cancela ctx o algo falla. Es lo único
+// que usa el mando, y al salir lo suelta: ningún paquete puede pisarlo después.
+func serve(ctx context.Context, conn *net.UDPConn, s *Session, log func(string)) (err error) {
+	defer func() { err = errors.Join(err, release(s.pad)) }()
 	buf := make([]byte, 64)
-	for {
+	for ctx.Err() == nil {
 		conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 		n, from, err := conn.ReadFromUDP(buf)
 		now := time.Now()
@@ -83,6 +99,7 @@ func serve(conn *net.UDPConn, s *Session, log func(string)) error {
 			log("Teléfono desconectado. Controles sueltos.")
 		}
 	}
+	return nil
 }
 
 func localIPs() (out []string) {
@@ -105,3 +122,5 @@ func (p *printPad) Apply(s State) error {
 	p.last = s
 	return nil
 }
+
+func (p *printPad) Release() error { return nil }
