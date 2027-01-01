@@ -12,27 +12,23 @@ var hSteps = map[uint8][2][]string{
 	eaton18: {strings.Fields("LL LH 1L 1H 2L 2H 3L 3H 4L 4H 5L 5H 6L 6H 7L 7H 8L 8H"), {"R1L", "R1H", "R2L", "R2H"}},
 }
 
-// splits dice si la H va como la de la Eaton 18: pares de marchas que divide el splitter, y rango LO o HI.
-func (m *model) splits() bool {
-	return !m.automatic && (m.brand == "RAIDEN" || m.brand == "EATON" && slices.Contains([]string{"9", "11", "15"}, m.number))
-}
-
-// pairs son las casillas de una Raiden o una Eaton 9, 11 o 15 con el splitter en L o en H, repartidas como en Gearbox.kt.
+// grid son las casillas de la H, primero la de arriba y luego la de abajo de cada columna, con el splitter en L o en H,
+// repartidas como en Gearbox.kt. En cada una van sus marchas de arriba abajo, HI y LO; "" donde un rango no tiene.
 // La que sobra de un número impar no tiene par: es la misma en L y en H.
-func (m *model) pairs(high bool) (slots [][]string) {
-	n, raiden, half := len(m.forward), m.brand == "RAIDEN", 0
+func (m *model) grid(high bool) (slots [][]string) {
+	n, eaton, half := len(m.forward), m.brand == "EATON", 0
 	if high {
 		half = 1
 	}
 	low := n
-	if p := (n + 1) / 2; !raiden { // HI son las ALTAS de la Eaton
+	if p := (n + 1) / 2; eaton { // HI son las ALTAS de la Eaton
 		low = n - m.groups[len(m.groups)-1].count
 	} else if p > 3 {
 		low = (p + 1) / 2 * 2
 	}
 	var lo, hi []string
 	first := 0
-	if !raiden && low%2 == 1 {
+	if eaton && low%2 == 1 {
 		lo, first = append(lo, m.forward[0]), 1
 	}
 	for i := first; i < low; i += 2 {
@@ -51,7 +47,7 @@ func (m *model) pairs(high bool) (slots [][]string) {
 	}
 	slots = [][]string{back}
 	gap := 0
-	if !raiden {
+	if eaton {
 		gap = len(lo) - len(hi)
 	}
 	for i, l := range lo {
@@ -63,43 +59,6 @@ func (m *model) pairs(high bool) (slots [][]string) {
 		default:
 			slots = append(slots, []string{"", l})
 		}
-	}
-	return
-}
-
-// grid son las casillas de la H de varios rangos, primero la de arriba y luego la de abajo de
-// cada columna. En cada una van sus marchas de arriba abajo, del rango alto al bajo; ""
-// donde un rango no tiene marcha.
-func (m *model) grid(high bool) (slots [][]string) {
-	if m.splits() {
-		return m.pairs(high)
-	}
-	if len(m.groups) == 1 && len(m.reverse) == 2 { // sin rango, cada reversa tiene su casilla
-		slots = [][]string{{m.reverse[1]}, {m.reverse[0]}}
-	} else {
-		all := slices.Clone(m.reverse)
-		slices.Reverse(all)
-		slots = [][]string{all}
-	}
-	most := 0
-	for _, g := range m.groups {
-		most = max(most, g.count)
-	}
-	for i := range most {
-		var names []string
-		at := 0
-		for n, g := range m.groups {
-			name, k := "", i
-			if m.brand == "EATON" && n > 0 { // en la Eaton 8LL la 5 comparte casilla con la 1
-				k -= most - g.count
-			}
-			if k >= 0 && k < g.count {
-				name = m.forward[at+k]
-			}
-			names = append([]string{name}, names...)
-			at += g.count
-		}
-		slots = append(slots, names)
 	}
 	return
 }

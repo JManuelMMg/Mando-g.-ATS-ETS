@@ -111,7 +111,7 @@ type dashState struct {
 func (s *scene) paint(v Look) image.Rectangle {
 	type head struct {
 		phone, vjoy, err, only, note string
-		ready, open                  bool
+		ready, open, game            bool
 		buttons                      int
 		phones                       [4]Phone
 	}
@@ -138,7 +138,7 @@ func (s *scene) paint(v Look) image.Rectangle {
 		middle = list{v.Phone, v.IPs, v.Phones}
 	}
 	var dirty image.Rectangle
-	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Buttons, v.Phones}, middle, bottom} {
+	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Game, v.Buttons, v.Phones}, middle, bottom} {
 		b := &s.bands[i]
 		if b.shown == want {
 			continue
@@ -195,7 +195,7 @@ func (s *scene) header(v Look) {
 	}
 	switch {
 	case v.Err != "":
-		chip(176, false, "TELÉFONO", "Detenido")
+		chip(150, false, "TELÉFONO", "Detenido")
 	case v.Phone != "":
 		how := ""
 		for _, p := range v.Phones {
@@ -203,23 +203,29 @@ func (s *scene) header(v Look) {
 				how = "  ·  " + p.Medium
 			}
 		}
-		chip(176, true, "TELÉFONO CONECTADO", v.Phone+how)
+		chip(150, true, "TELÉFONO CONECTADO", v.Phone+how)
 	case v.Only == nobody:
-		chip(176, false, "DESCONECTADO", "Elige un teléfono en Conexiones")
+		chip(150, false, "DESCONECTADO", "Elige un teléfono en Conexiones")
 	case v.Only != "":
-		chip(176, false, "ESPERANDO TELÉFONO…", v.Only)
+		chip(150, false, "ESPERANDO TELÉFONO…", v.Only)
 	default:
-		chip(176, false, "BUSCANDO TELÉFONO…", "Abre Cabina 18 en el teléfono")
+		chip(150, false, "BUSCANDO TELÉFONO…", "Abre Cabina 18 en el teléfono")
 	}
 	vj := v.VJoy
 	if vj == "" {
 		vj = map[bool]string{true: "Detenido", false: "Abriendo…"}[v.Err != ""]
 	}
-	chip(450, v.Ready, "MANDO VIRTUAL", vj)
+	chip(395, v.Ready, "MANDO VIRTUAL", vj)
+	if v.Game {
+		chip(565, true, "JUEGO", "Leyendo su estado")
+	} else {
+		chip(565, false, "JUEGO", "Sin datos de ATS")
+		s.disc(565, 26, 6, grey) // no es una falla: se maneja igual
+	}
 	if n := maxButtons - v.Buttons; v.Ready && v.Buttons > 0 && n > 0 {
-		s.box(464, 38, 712, 60, 0, 0xFF1A1B1D)
-		s.disc(450, 26, 6, amber)
-		s.text(fmt.Sprintf("FALTAN %d BOTONES: pon 128 en vJoy", n), 466, 49, 17, amber, s.narrow, left)
+		s.box(409, 38, 712, 60, 0, 0xFF1A1B1D)
+		s.disc(395, 26, 6, amber)
+		s.text(fmt.Sprintf("FALTAN %d BOTONES: pon 128 en vJoy", n), 411, 49, 17, amber, s.narrow, left)
 	}
 	if v.Err == "" {
 		s.button("CONEXIONES", 715, 13, 180, 46, v.Open, "toggle")

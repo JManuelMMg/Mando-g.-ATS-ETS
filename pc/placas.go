@@ -201,65 +201,26 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
-// gridHead es lo de arriba en las H sin splitter: el nombre y el rango.
-func (s *scene) gridHead(v Look, m *model, ranges, tier int) {
-	s.text(m.brand, 422, 60, 20, white, s.narrow, left)
-	s.text(m.heading(), 422, 87, 20, amber, s.narrow, left)
-	if ranges == 1 {
-		s.text(v.Gear, 660, 75, 84, amber, s.narrow, center)
-	} else {
-		forward := slices.Contains(m.forward, v.Gear)
-		names, at := make([]string, ranges), nowhere
-		for i, g := range m.groups {
-			names[ranges-1-i] = g.title
-		}
-		if forward {
-			at = uint32(ranges - 1 - tier)
-		}
-		s.chooser(563, 732, "RANGE SELECTOR", names, at, 88, 692, true)
-		pic := "range_lo.webp"
-		if forward && tier == ranges-1 {
-			pic = "range_hi.webp"
-		} else if forward && tier > 0 {
-			pic = "range_mid.webp"
-		}
-		s.pic(pic, 666, 43, 57, 80)
-	}
-}
-
-// nowhere es ninguna tecla puesta.
-const nowhere = ^uint32(0)
-
-// grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
-// El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
+// grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18.
 func (s *scene) grid(v Look, m *model) {
-	high := m.splits() && v.On.has(8)
-	find := func(slots [][]string) (int, int) {
-		for i, names := range slots {
-			if k := slices.Index(names, v.Gear); k >= 0 {
-				return i, len(names) - 1 - k
-			}
-		}
-		return -1, 0
+	high := v.On.has(8)
+	find := func(slots [][]string) int {
+		return slices.IndexFunc(slots, func(names []string) bool { return slices.Contains(names, v.Gear) })
 	}
-	slots, ranges := m.grid(high), len(m.groups)
-	here, tier := find(slots)
-	if here < 0 && m.splits() { // una app anterior no dice dónde va el splitter: lo dice la marcha
-		if h, t := find(m.grid(!high)); h >= 0 {
-			high, here, tier = !high, h, t
+	slots := m.grid(high)
+	here := find(slots)
+	if here < 0 { // una app anterior no dice dónde va el splitter: lo dice la marcha
+		if h := find(m.grid(!high)); h >= 0 {
+			high, here = !high, h
 			slots = m.grid(high)
 		}
 	}
 	others := m.grid(!high)
-	if m.splits() {
-		s.splitter(high, true)
-		if len(slots[1]) > 1 {
-			s.ranger(v.On.has(7))
-		} else {
-			s.text(v.Gear, 653, 77, 84, amber, s.narrow, center)
-		}
+	s.splitter(high, true)
+	if len(slots[1]) > 1 {
+		s.ranger(v.On.has(7))
 	} else {
-		s.gridHead(v, m, ranges, tier)
+		s.text(v.Gear, 653, 77, 84, amber, s.narrow, center)
 	}
 
 	const top, mid, bottom = 164., 236., 308.
@@ -287,24 +248,19 @@ func (s *scene) grid(v Look, m *model) {
 		if n%2 == 1 {
 			y = bottom
 		}
-		h, size := 66/float64(len(names)), [3]float64{34, 28, 21}[last]
+		h, size := 66/float64(len(names)), [2]float64{34, 28}[last]
 		color := func(i int) uint32 {
 			switch {
 			case names[i] == v.Gear:
 				return amber
 			case names[i] == "":
 				return 0xFF303236
-			case i == 0:
-				return white
-			case i == last:
+			case i > 0:
 				return ink
 			}
-			return 0xFFB4B7BC
+			return white
 		}
 		s.box(x-half, y-33, x+half, y+33, 12, color(0))
-		if last == 2 {
-			s.box(x-half, y-33+h, x+half, y-33+2*h, 0, color(1))
-		}
 		if last > 0 {
 			t := y + 33 - h
 			s.fill(new(path).move(x-half, t).line(x+half, t).line(x+half, y+21).curve(x+half, y+27.6, x+half-5.4, y+33, x+half-12, y+33).

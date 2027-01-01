@@ -128,7 +128,7 @@ class RangeShifter(private val model: Model) {
     /** Rango elegido, desde 0, y el que está engranado. */
     var range = 0; private set
     var engaged = 0; private set
-    /** Splitter en H; solo lo llevan las Raiden. Cambia al momento, también con la marcha puesta. */
+    /** Splitter en H. Cambia al momento, también con la marcha puesta. */
     var high = false; private set
     val ranges get() = model.ranges
     val waiting get() = range != engaged
@@ -286,6 +286,7 @@ class InLine {
     private val pulse = Pulses()
     fun add(button: Int, times: Int = 1) { repeat(times) { queue.add(button) } }
     /** Olvida lo que falta; el toque en marcha termina. */
+    val busy get() = queue.isNotEmpty() || pulse.busy
     fun drop() { queue.clear() }
     fun clear() { queue.clear(); pulse.clear() }
     fun tick(ms: Int): Mask { if (!pulse.busy) queue.removeFirstOrNull()?.let { pulse.press(it) }; return pulse.tick(ms) }

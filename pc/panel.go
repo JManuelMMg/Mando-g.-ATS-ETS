@@ -34,6 +34,7 @@ type Panel struct {
 	vjoy       string // estado de vJoy, para mostrar
 	ready      bool
 	err        error
+	game       Game
 	note       string // aviso del diagnóstico en marcha
 }
 
@@ -115,6 +116,7 @@ type View struct {
 	Ready              bool
 	Err                string
 	Note               string
+	Game               bool // el juego dice qué está encendido
 }
 
 func (p *Panel) set(s State, now time.Time) {
@@ -206,6 +208,7 @@ func (p *Panel) View(now time.Time) View {
 	for i, ip := range ips[:min(len(ips), len(v.Phones))] {
 		v.Phones[i] = Phone{ip, p.phones[ip].medium}
 	}
+	v.Game = p.game.tail(now) != ""
 	if p.err != nil {
 		v.Err = p.err.Error()
 	}

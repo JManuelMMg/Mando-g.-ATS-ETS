@@ -36,7 +36,11 @@ func (s *scene) dash(v Look) {
 		s.metal(236, 7, 496, 351)
 		s.tinted("ic_limpia.png", 101, 21, 38, 38, pick(v.wipers() > 0, amber, cream))
 		s.text("LIMPIAPARABRISAS", 120, 76, 20, cream, s.narrow, center)
-		s.state(v, 120, 113, 34, v.wipers(), v.missing(33), center)
+		if v.running() {
+			s.text("ENCENDIDO", 120, 113, 34, amber, s.narrow, center)
+		} else {
+			s.state(v, 120, 113, 34, v.wipers(), v.missing(33), center)
+		}
 		s.slide(26, 188, 160, v.wipers(), 4, v.missing(33))
 		s.beam(v)
 		s.strobes(v, 714, 7, 189, 344)
@@ -113,7 +117,17 @@ func (s *scene) strobes(v Look, x, y, w, h float64) {
 }
 
 // wipers es el nivel del limpiaparabrisas, lo último que se tocó.
-func (v Look) wipers() int { return v.stays(33, 4) }
+func (v Look) wipers() int {
+	if v.running() {
+		return 1
+	}
+	return v.stays(33, 4)
+}
+
+// running: el juego dice que anda, pero no en qué nivel. Entonces el teléfono no enciende ninguno, ni el de apagado.
+func (v Look) running() bool {
+	return v.Full && v.On.only(bits(33, 34, 35, 36, 37)) == mask{}
+}
 
 // lights es la luz puesta: 0 apagadas, 1 posición, 2 bajas.
 func (v Look) lights() int { return v.stays(42, 2) }

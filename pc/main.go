@@ -65,11 +65,18 @@ func run(ctx context.Context, test bool, count int, panel *Panel) error {
 		return errors.Join(err, release(pad))
 	}
 	defer conn.Close()
+	// Si el puerto está ocupado, todo sigue igual pero sin saber del juego.
+	if c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: gamePort}); err == nil {
+		defer c.Close()
+		go panel.game.listen(c)
+	} else {
+		fmt.Println("AVISO: no podré leer el estado del juego:", err)
+	}
 	fmt.Println("Esperando el teléfono. Si no conecta solo, escribe en la app una de estas IP:")
 	for _, ip := range localIPs() {
 		fmt.Println("   ", ip)
 	}
-	return serve(ctx, conn, &Session{pad: pad, orders: panel.orders, see: panel.see}, func(ip string) {
+	return serve(ctx, conn, &Session{pad: pad, orders: panel.orders, see: panel.see, game: &panel.game}, func(ip string) {
 		panel.setPhone(ip)
 		if ip != "" {
 			fmt.Println("Teléfono conectado: " + ip)
@@ -120,8 +127,15 @@ func serve(ctx context.Context, conn *net.UDPConn, s *Session, phone func(ip str
 			if fresh && s.phone != "" {
 				phone(from.IP.String())
 			}
-			if ack {
-				conn.WriteToUDP(reply(buf[:n], s.pad), from)
+			// Lo que cambió en el juego se dice en seguida, sin esperar la siguiente confirmación.
+			news := s.game.tail(now)
+			if ack || news != s.told && s.phone == from.String() {
+				s.told = news
+				out := reply(buf[:n], s.pad)
+				if n >= packetSize4 {
+					out = append(out, news...)
+				}
+				conn.WriteToUDP(out, from)
 			}
 		}
 		lost, err := s.Tick(now)

@@ -16,12 +16,14 @@ class Link(private val port: Int = PORT, private val onFound: (String) -> Unit =
     @Volatile private var session: Session? = null
     /** Botones que tiene vJoy según la PC; 0 mientras no se sabe. */
     @Volatile var buttons = 0; private set
+    /** Lo que dice el juego, según la PC; null si no se sabe. */
+    @Volatile var game: Game? = null; private set
     private val next = AtomicReference<ByteArray?>()
 
     val connected get() = lastOk != 0L && now() - lastOk < 1000
 
     fun start(ip: String?) { stop(); fixed = ip?.ifBlank { null }; host = null; session = Session().also { it.start() } }
-    fun stop() { session?.close(); session = null; lastOk = 0; buttons = 0 }
+    fun stop() { session?.close(); session = null; lastOk = 0; buttons = 0; game = null }
     /** Solo importa el estado más reciente: si la red va lenta, los anteriores se descartan. */
     fun send(packet: ByteArray) { next.set(packet); session?.wake() }
 
@@ -67,7 +69,7 @@ class Link(private val port: Int = PORT, private val onFound: (String) -> Unit =
                 try { socket.receive(d) } catch (e: SocketTimeoutException) { continue } catch (e: Exception) { if (!open) return; Thread.sleep(100); continue }
                 when (String(buf, 0, minOf(d.length, 5), Charsets.US_ASCII)) {
                     "C18!" -> if (fixed == null && !connected && host != d.address) { host = d.address; onFound(d.address.hostAddress ?: "") }
-                    "C18OK" -> if (d.address == host) { if (d.length > 5) buttons = buf[5].toInt() and 0xFF; lastOk = now() }
+                    "C18OK" -> if (d.address == host) { if (d.length > 5) buttons = buf[5].toInt() and 0xFF; game = Game.read(buf, 6, d.length); lastOk = now() }
                 }
             }
         }

@@ -57,6 +57,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val ms = ((now - last) / 1_000_000).toInt()
         if (ms < 15) return
         last += ms * 1_000_000L
+        cab.game = if (link.connected) link.game else null
         link.send(cab.frame(ms.coerceAtMost(50)))
         view.connected = link.connected; view.buttons = link.buttons
         view.invalidate()
@@ -71,7 +72,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val pad = (20 * resources.displayMetrics.density).toInt()
         AlertDialog.Builder(this)
             .setTitle(if (link.connected) "Conectado a la PC" else "Buscando la PC…")
-            .setMessage("El teléfono y la PC deben estar en la misma red Wi-Fi. Si no la encuentra, escribe la IP que muestra el programa de la PC.")
+            .setMessage("El teléfono y la PC deben estar en la misma red Wi-Fi. Si no la encuentra, escribe la IP que muestra el programa de la PC." +
+                if (!link.connected) "" else if (cab.game != null) "\n\nJuego: la app muestra lo que está encendido en ATS." else "\n\nJuego: sin datos. Abre ATS con el complemento Cabina18-ATS.dll para ver lo que está encendido de verdad.")
             .setView(FrameLayout(this).apply { setPadding(pad, 0, pad, 0); addView(box) })
             .setPositiveButton("Conectar") { _, _ ->
                 val ip = box.text.toString().trim()

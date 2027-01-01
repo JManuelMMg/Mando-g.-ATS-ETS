@@ -29,7 +29,7 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
             if (cab.page == Page.BRAKES) retarder(c)
             if (cab.page == Page.LIGHTS) { panel(c, 12f, 7f, 228f, 351f); panel(c, 236f, 7f, 496f, 351f)
                 v.icon(c, R.drawable.ic_limpia, 120f, 40f, 38f, if (cab.wipers > 0) AMBER else CREAM); v.text(c, "LIMPIAPARABRISAS", 120f, 76f, 20f, CREAM)
-                state(c, 120f, 113f, 34f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, WIDE, 188f, 160f)
+                state(c, 120f, 113f, 34f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF), unknown = "limpia" !in v.sliding && !cab.wipersKnown); wipers(c, WIDE, 188f, 160f)
                 beam(c); strobes(c, 714f, 7f, 189f, 344f) }
             if (cab.page == Page.GAME) wheelSettings(c)
         }
@@ -86,8 +86,8 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
 
     /** El nivel que se ve: el del dedo, o el que quedó. */
     private fun level(name: String, now: Int) = v.sliding[name] ?: now
-    private fun state(c: Canvas, x: Float, y: Float, size: Float, n: Int, off: Boolean = false, align: Paint.Align = Paint.Align.CENTER) =
-        v.text(c, if (n == 0) "APAGADO" else "NIVEL $n", x, y, size, if (off) OFF else if (n > 0) AMBER else DIM, align = align)
+    private fun state(c: Canvas, x: Float, y: Float, size: Float, n: Int, off: Boolean = false, align: Paint.Align = Paint.Align.CENTER, unknown: Boolean = false) =
+        v.text(c, if (unknown) "ENCENDIDO" else if (n == 0) "APAGADO" else "NIVEL $n", x, y, size, if (off) OFF else if (n > 0) AMBER else DIM, align = align)
     /** Nombre a la izquierda y estado a la derecha, arriba de un deslizador chico. */
     private fun head(c: Canvas, s: String, l: Float, r: Float, y: Float, n: Int, off: Boolean = false) { v.text(c, s, l, y, 16f, CREAM, align = Paint.Align.LEFT); state(c, r, y, 16f, n, off, Paint.Align.RIGHT) }
     private fun wipers(c: Canvas, l: Float, w: Float, y: Float) = v.slide(c, "limpia", l, w, y, cab.wipers, Page.WIPER_LEVELS, v.missing(Page.WIPER_OFF))

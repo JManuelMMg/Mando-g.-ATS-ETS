@@ -27,6 +27,9 @@ class LinkTest {
             pc.send(DatagramPacket("C18OK".toByteArray(), 5, got.socketAddress))
             until("no conectó") { link.connected }; assertEquals("una PC que no lo dice", 0, link.buttons)
             pc.send(DatagramPacket("C18OK@".toByteArray(), 6, got.socketAddress)); until("no leyó los botones") { link.buttons == 64 }
+            assertNull(link.game); val news = "C18OK@J".toByteArray() + byteArrayOf(0, 0, 0, 2, 0, 0, 0, 2, 0)
+            pc.send(DatagramPacket(news, news.size, got.socketAddress)); until("no leyó el juego") { link.game?.get(Game.ENGINE) == true }
+            pc.send(DatagramPacket("C18OK@".toByteArray(), 6, got.socketAddress)); until("el juego se cerró") { link.game == null }
             until("no notó la caída") { !link.connected }
             link.stop()
         }

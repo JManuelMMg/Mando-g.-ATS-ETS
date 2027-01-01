@@ -59,6 +59,12 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 ## Splitter en las Raiden (versión 1.9)
 Lo pidió el usuario y reemplaza el reparto de las versiones 1.4 y 1.5. `Model.splits`, `at(slot, rango, high)` y `labels` en la app y `pairs` en `pc/cajas.go` reparten las marchas en pares: la mitad en LO y el resto en HI; con tres pares no hay rango. El juego sigue en *Secuencial*, con 31, 32 y 2. El rango y el splitter viajan solo como luces 7 y 8, para que la PC los enseñe: no aprietan esos botones.
 
+## Lo encendido en el juego y splitter en todas las H (versión 1.11)
+- **Splitter:** la Eaton 8LL y la Fuller RT 18 usan el mismo reparto; ya no hay H de tres rangos.
+- **Complemento:** `juego/complemento.cpp`, con el SDK de telemetría de SCS (`juego/sdk`, licencia MIT). Se compila con `juego/compilar.sh`. Manda por UDP a 127.0.0.1:28461, al cambiar algo o cada 250 ms: `C18J`, 1, lo que se sabe u32, lo encendido u32 y nivel del retardador u8. El número de cada bit es el lugar en su tabla y en `Game.kt`.
+- **PC:** agrega `J` y esos 9 bytes al final de la confirmación (`C18OK` y botones), y contesta en seguida si algo cambió. Las apps 1.6 a 1.10 ignoran lo que sobra. A los 3 segundos sin noticias deja de mandarlo.
+- **App:** `Cab.follow` copia el estado sin mandar botones. Un control recién tocado espera 900 ms después de su último toque, para no saltar mientras el juego contesta. El paquete del teléfono no cambia.
+
 ## Volante, pestañas sin repetir y Eaton con splitter (versión 1.10)
 - **Eaton 9, 11 y 15:** van con `splits`, como las Raiden. HI son sus ALTAS; si LO tiene un número impar de marchas, la primera va sola. Con tres reversas, LO da las dos lentas según el splitter y HI la rápida.
 - **Pestañas:** cada función vive en una sola (lo comprueba `ninguna funcion se repite entre pestañas`). El retardador sigue también en la placa.

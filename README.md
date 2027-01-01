@@ -17,22 +17,25 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Tablero en seis páginas:** motor, luces, limpiaparabrisas por niveles, estrobos, frenos, ejes, cabina, cámaras, radio y más. Ver [Tablero](#tablero).
 - **Retardador por niveles,** en la placa de la caja y en el tablero. Ver [Retardador](#retardador).
 - **Ventana en la PC:** se ve igual que el teléfono y muestra en vivo lo que mueves. Es solo para ver; todo se maneja desde el teléfono.
+- **Lee el juego:** con el complemento de ATS, el teléfono muestra lo que está encendido de verdad. Ver [Lo encendido en el juego](#lo-encendido-en-el-juego).
 - **Conexiones:** el encabezado dice qué teléfono maneja y por dónde. En *Conexiones* ves los teléfonos con la app abierta, eliges uno, lo desconectas o buscas de nuevo.
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.10. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 122, ajustes del volante, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.11. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 122, ajustes del volante, lectura del juego, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
 Teléfono (app) --Wi-Fi, UDP 28460--> Cabina18-PC.exe --> vJoy --> juego
+Teléfono (app) <--- lo que está encendido --- Cabina18-PC.exe <-- Cabina18-ATS.dll <-- juego
 ```
 
 | Carpeta | Contenido |
 |---|---|
-| `descargas/` | App (`.apk`) y programa para la PC (`.exe`) |
+| `descargas/` | App (`.apk`), programa para la PC (`.exe`) y complemento de ATS (`.dll`) |
 | `android/` | Código de la app, en Kotlin |
 | `pc/` | Código del programa de la PC, en Go |
+| `juego/` | Código del complemento de ATS, en C++ |
 | `docs/` | Diseño, capturas, licencias y modelos 3D |
 
 ## Las seis cajas
@@ -60,9 +63,7 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 En PALANCA, todas las Raiden y las Eaton 8LL, 9, 11 y 15 y Fuller RT 18 se manejan con una **H como la de la Eaton 18**.
 
-**Las Raiden y las Eaton 9, 11 y 15 llevan splitter y rango.** Cada posición tiene un par de marchas por rango: con el splitter en **L** da la baja del par y en **H** la alta (L1 y L2, L3 y L4…). La placa escribe la que da ahora. El splitter cambia al momento, también con la marcha puesta; el rango entra al pasar por neutral. En el juego no hay que asignar nada más: la app manda los cambios de subir y bajar que hagan falta.
-
-**En la Eaton 8LL y la Fuller RT 18** cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
+**Todas llevan splitter y rango.** Cada posición tiene un par de marchas por rango: con el splitter en **L** da la baja del par y en **H** la alta (L1 y L2, L3 y L4…). La placa escribe la que da ahora. El splitter cambia al momento, también con la marcha puesta; el rango entra al pasar por neutral. En el juego no hay que asignar nada más: la app manda los cambios de subir y bajar que hagan falta.
 
 ![Las demás Raiden en palanca](docs/capturas/raiden-h.jpg)
 
@@ -85,20 +86,17 @@ La L13, la L15 y la L21, cuando son la última, no tienen par: dan lo mismo en H
 
 Con splitter, cada par va como *L / H*:
 
-| Eaton | Rango LO | Rango HI | Reversa |
+| Caja | Rango LO | Rango HI | Reversa |
 |---|---|---|---|
-| 9 | L sola · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | RL en LO, RH en HI |
-| 11 | LL1 sola · L / LL2 · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | R1 / R2 en LO, R3 en HI |
-| 15 | DR1 / DR2 · DR3 / 1 · DR4 / 2 · DR5 / 3 · 4 / 5 | 6 / 7 · 8 / 9 · 10 sola | RDR / RL en LO, RH en HI |
+| Eaton 8LL | LL / L · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | R1 / R2 en LO, R3 en HI |
+| Eaton 9 | L sola · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | RL en LO, RH en HI |
+| Eaton 11 | LL1 sola · L / LL2 · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | R1 / R2 en LO, R3 en HI |
+| Eaton 15 | DR1 / DR2 · DR3 / 1 · DR4 / 2 · DR5 / 3 · 4 / 5 | 6 / 7 · 8 / 9 · 10 sola | RDR / RL en LO, RH en HI |
+| Fuller RT 18 | L1 / L2 · y así hasta L9 / L10 | L11 / L12 · y así hasta L17 / L18 | R1 en LO, R2 en HI |
 
-Las marchas *solas* dan lo mismo en L y en H. Sin splitter:
+Las marchas *solas* dan lo mismo en L y en H.
 
-| Otras | Marchas por rango | Reversas, de la más lenta a la más rápida |
-|---|---|---|
-| Eaton 8LL | LL, L · 1 a 4 · 5 a 8 | R1, R2, R3 |
-| Fuller RT 18 | L1 a L6 · L7 a L12 · L13 a L18 | R1, R2 |
-
-La reversa que entra depende del rango: con el más bajo, la más lenta.
+La reversa que entra depende del rango: en LO, la más lenta.
 
 Este reparto es de la app, para manejarlas cómodo; el juego solo recibe subir, bajar y neutral.
 
@@ -154,7 +152,7 @@ Orden de las marchas en SECUENCIAL:
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
 - **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
-- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13, la 18, las Raiden y las Eaton 9, 11 y 15; las demás H solo llevan rango.
+- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13, la 18, las Raiden, las Eaton de Otras y la Fuller; la Eaton 10 solo lleva rango.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
 La ventana de la PC dibuja la misma placa y la misma página del tablero, con el modelo, el modo, la marcha y los niveles del teléfono.
@@ -216,12 +214,30 @@ Las pestañas de abajo cambian de página; también puedes deslizar el dedo. Cad
 - **Interruptores deslizantes,** de metal con botón negro: limpiaparabrisas, retardador y freno de motor. Arriba dicen el estado: APAGADO, NIVEL 1, NIVEL 2… Desliza o toca un número; se manda al soltar el dedo. Sobre ellos, mover el dedo no cambia de página.
 - **Perilla de luces,** en *LUCES Y CLIMA*: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Gírala o toca un estado: usa los botones 42, 43, 44 y 17; asígnalos en ATS. Tocar el centro pasa a la siguiente luz con el botón 16, como la tecla de luces del juego, sin llegar a ALTAS.
 - **Limpiaparabrisas:** apagado y cuatro niveles. Algunos camiones pueden tener menos niveles.
-- **Luces de los botones:** el juego no avisa el estado: la luz de cada botón es lo último que se tocó en la app.
+- **Luces de los botones:** con el complemento de ATS, muchas muestran lo que está encendido en el juego. Ver [Lo encendido en el juego](#lo-encendido-en-el-juego). Las demás son lo último que se tocó en la app.
 - **Botones apagados:** si vJoy tiene menos de 128 botones, los que no alcanzan se ven apagados.
+
+## Lo encendido en el juego
+
+Con el complemento `Cabina18-ATS.dll` ([cómo se instala](#4-complemento-de-ats)), el juego le dice al teléfono qué está encendido. Si lo prendes con el teclado, se prende en la app; si lo prendes en la app y el juego no hace caso, la luz de la app se apaga sola en un segundo. Casi siempre eso quiere decir que el botón no está asignado en ATS.
+
+| Se lee del juego | No lo dice el juego: se ve lo último que tocaste |
+|---|---|
+| Motor y sistema eléctrico | Aire del remolque |
+| Freno de parqueo | Luz interior |
+| Luces de posición, bajas y altas | Ventanas y cortinas |
+| Direccionales y emergencia | Radio y cámaras |
+| Estrobos | Asistente de carril |
+| Crucero puesto o no | Nivel del freno de motor (la luz SÍ / NO sí es la del juego) |
+| Nivel del retardador | Nivel del limpiaparabrisas: solo se sabe si anda; si lo prendes fuera de la app dice ENCENDIDO |
+| Bloqueo de diferencial y ejes elevables | Marcha |
+| Remolque enganchado (luz de ENGANCHE) | |
+
+La ventana de la PC dice *JUEGO: Leyendo su estado* cuando funciona. En el teléfono, toca la marcha para verlo. Sin el complemento todo se maneja igual que antes.
 
 # Instalación
 
-> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.10 no funciona con un programa de la 1.9 o anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
+> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, agrega el [complemento de ATS](#4-complemento-de-ats) y pon **128 botones** en vJoy. La app 1.10 no funciona con un programa de la 1.9 o anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -444,6 +460,16 @@ Algunos solo sirven si el camión o el remolque trae esa función.
 | 122 | Chat rápido | `quick_chat` | JUEGO |
 
 Del 123 al 128 están libres.
+
+## 4. Complemento de ATS
+Sirve para que el teléfono muestre lo que está encendido de verdad. No cambia nada del juego.
+1. Cierra ATS y descarga [`Cabina18-ATS.dll`](descargas/Cabina18-ATS.dll).
+2. En Steam, clic derecho en *American Truck Simulator > Administrar > Ver archivos locales*.
+3. Entra en `bin` y luego en `win_x64`. Si no hay una carpeta `plugins`, créala.
+4. Copia ahí `Cabina18-ATS.dll`. Queda así: `American Truck Simulator\bin\win_x64\plugins\Cabina18-ATS.dll`.
+5. Abre el juego. Avisa que se usan funciones avanzadas del SDK: acepta.
+
+Para quitarlo, borra ese archivo con el juego cerrado.
 
 ## Si algo falla
 - **El antivirus marca `Cabina18-PC.exe`:** puede ser una falsa alarma, porque el programa no tiene firma digital de pago y es poco conocido. No apagues el antivirus. Comprueba que tu archivo es el original: en PowerShell, `Get-FileHash .\Cabina18-PC.exe` debe dar lo mismo que `descargas/SHA256.txt`. Si no coincide, bórralo. Si coincide, envíalo a [Microsoft](https://www.microsoft.com/wdsi/filesubmission) para que lo revise, o compílalo tú.

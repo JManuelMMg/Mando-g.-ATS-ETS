@@ -148,6 +148,8 @@ type Session struct {
 	only    string                         // IP del teléfono elegido; "" acepta al primero que llegue
 	orders  <-chan string                  // elecciones hechas en la ventana
 	see     func(ip string, now time.Time) // avisa de cada teléfono que habla
+	game    *Game                          // lo que dice el juego; nil si no se escucha
+	told    string                         // lo último que se le dijo al teléfono del juego
 	phone   string
 	last    time.Time
 	lastAck time.Time

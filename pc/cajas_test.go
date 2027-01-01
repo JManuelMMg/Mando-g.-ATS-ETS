@@ -272,7 +272,7 @@ func TestModelsMatchApp(t *testing.T) {
 // Las H de las Eaton de Otras, casilla por casilla, iguales a PlatesTest.kt.
 func TestEatonGrids(t *testing.T) {
 	for i, want := range map[int]string{0: "RH/RL /L 5/1 7/3 | RH/RL /L 6/2 8/4", 1: "R3/R1 /LL1 /L 5/1 7/3 | R3/R2 /LL1 /LL2 6/2 8/4",
-		2: "RH/RDR /DR1 /DR3 6/DR4 8/DR5 10/4 | RH/RL /DR2 /1 7/2 9/3 10/5", 7: "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/ | R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/"} {
+		2: "RH/RDR /DR1 /DR3 6/DR4 8/DR5 10/4 | RH/RL /DR2 /1 7/2 9/3 10/5", 7: "R3/R1 /LL 5/1 7/3 | R3/R2 /L 6/2 8/4", 8: "R2/R1 L11/L1 L13/L3 L15/L5 L17/L7 /L9 | R2/R1 L12/L2 L14/L4 L16/L6 L18/L8 /L10"} {
 		var all []string
 		for _, high := range []bool{false, true} {
 			if high {

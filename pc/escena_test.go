@@ -44,6 +44,7 @@ func TestScene(t *testing.T) {
 	click := func(x, y float64) string { return s.hit(int(x*s.scale), int(y*s.scale)) }
 
 	v := demo()
+	v.Game = true
 	a := save("activo", v)
 	if click(800, 36) != "toggle" || click(380, 150) != "" {
 		t.Fatal("clics con la lista cerrada")

@@ -107,13 +107,11 @@ class PlatesTest {
     @Test fun `la PC recibe el rango y el splitter de la Raiden sin apretar los botones 7 y 8`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c); val a = c.frame(16); split(true); range(true); val b = c.frame(16)
         assertFalse(a.contentEquals(b)); assertEquals(emptyList<Int>(), presses(c)); assertTrue(c.lit(7) && c.lit(8)); split(false); range(false); assertFalse(c.lit(7) || c.lit(8))
-        val e = Cab(Choice(Box.OTHER, Model.OTHERS.first { it.id == "EATON 8LL" })); show(e); tap(700f, 50f); assertFalse(e.lit(7))
     }
     @Test fun `en la H de cada Raiden y Eaton se llega a todas las marchas`() {
         for (ch in all().filter { it.box.isSequence && it.model!!.lever }) {
             val m = ch.model!!; val seen = mutableSetOf<String>(); val back = mutableSetOf<String>()
             for (r in 0 until m.ranges) for (high in listOf(false, true)) {
-                if (high && !m.splits) continue
                 val c = Cab(ch); show(c); if (high) split(true)
                 repeat(r) { tap(700f, 50f) }; assertEquals(r, c.grid!!.range); assertEquals(high, c.grid!!.high)
                 for (s in 1..m.slots) {
@@ -136,12 +134,13 @@ class PlatesTest {
         val c = Cab(Choice(Box.SEQUENTIAL, Model.RAIDEN[1])); show(c)
         gear(1); assertEquals("RL", c.gear); split(true); assertEquals("RH", c.gear); gear(2); assertEquals("L2", c.gear)
     }
-    @Test fun `las Eaton 9, 11 y 15 llevan splitter y rango`() {
+    @Test fun `las Eaton y la Fuller de Otras llevan splitter y rango`() {
         fun h(n: String) = Model.OTHERS.first { it.id == n }.let { m -> listOf(false, true).joinToString(" | ") { h -> (1..m.slots).joinToString(" ") { m.labels(it, h).joinToString("/") } } }
         assertEquals("RH/RL /L 5/1 7/3 | RH/RL /L 6/2 8/4", h("EATON 9"))
         assertEquals("R3/R1 /LL1 /L 5/1 7/3 | R3/R2 /LL1 /LL2 6/2 8/4", h("EATON 11"))
         assertEquals("RH/RDR /DR1 /DR3 6/DR4 8/DR5 10/4 | RH/RL /DR2 /1 7/2 9/3 10/5", h("EATON 15"))
-        assertEquals("la 8LL sigue solo con rango", List(2) { "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/" }.joinToString(" | "), h("EATON 8LL"))
+        assertEquals("R3/R1 /LL 5/1 7/3 | R3/R2 /L 6/2 8/4", h("EATON 8LL"))
+        assertEquals("R2/R1 L11/L1 L13/L3 L15/L5 L17/L7 /L9 | R2/R1 L12/L2 L14/L4 L16/L6 L18/L8 /L10", h("FULLER RT 18"))
         val c = Cab(Choice(Box.OTHER, Model.OTHERS[1])); show(c); gear(1); assertEquals("R1", c.gear); assertEquals(listOf(32), presses(c))
         split(true); assertEquals("el splitter también divide la reversa", "R2", c.gear); assertEquals(listOf(32), presses(c)); range(true); gear(1); assertEquals("R3", c.gear); assertEquals(listOf(32), presses(c))
         gear(4); assertEquals("6", c.gear); assertEquals(listOf(2) + List(9) { 31 }, presses(c)); split(false); assertEquals("5", c.gear); assertEquals(listOf(32), presses(c))

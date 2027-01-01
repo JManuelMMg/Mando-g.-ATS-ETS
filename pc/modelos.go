@@ -41,14 +41,6 @@ func (m *model) short() string {
 	return name
 }
 
-// heading es el segundo renglón de la placa en H.
-func (m *model) heading() string {
-	if _, err := strconv.Atoi(m.number); err == nil {
-		return m.number + " VELOCIDADES"
-	}
-	return m.number
-}
-
 // models son los modelos de cada caja que los tiene; el paquete lleva su lugar en la lista, desde 1.
 var models = func() map[uint8][]model {
 	out := map[uint8][]model{}

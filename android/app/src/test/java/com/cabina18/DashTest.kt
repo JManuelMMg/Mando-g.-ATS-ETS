@@ -97,6 +97,9 @@ class DashTest {
         tap(58f, 254f); tap(818f, 254f); a.pause().stop().destroy()
         val (b, d) = open(); assertEquals(720, d.wheel.turn); assertTrue(d.wheel.fast); assertEquals("RAIDEN 21", d.choice.model!!.id); b.pause().stop().destroy()
     }
+    @Test fun `el limpiaparabrisas encendido desde el juego no inventa el nivel`() {
+        cab.page = Page.LIGHTS; cab.game = Game(-1, 1 shl Game.WIPERS or (1 shl Game.LOW_BEAM) or (1 shl Game.PARKING_LIGHT) or (1 shl Game.BEACON) or (1 shl Game.HAZARD), 0); cab.frame(16); shot("lights-juego")
+    }
     @Test fun `los botones y su forma de tocarse son los del pedido`() {
         val hold = listOf(41, 51, 53) + (57..62) + (64..71) + listOf(92, 108, 109, 115, 116, 121)
         Page.entries.flatMap { it.rows.toList().flatten() }.filter { it.button > 32 }.forEach { assertEquals("${it.button}", it.button in hold, it.kind == Kind.HOLD) }

@@ -39,8 +39,14 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     val on = mutableSetOf(Btn.PARK, Btn.TRAILER)
     /** Botones sostenidos mientras el dedo está encima. */
     val held = mutableSetOf<Int>()
-    /** Lo último que se tocó en la app: el juego no avisa. Limpiaparabrisas de 0 a 4, luces 0 apagadas, 1 posición y 2 bajas, y cámara. */
+    /** Lo último que se tocó en la app o, si el juego lo dice, como está de verdad. Limpiaparabrisas de 0 a 4, luces 0 apagadas, 1 posición y 2 bajas, y cámara. */
     var wipers = 0; private set
+    /** El juego solo dice si el limpiaparabrisas anda, no en qué nivel: false si anda y la app no lo puso. */
+    var wipersKnown = true; private set
+    /** Lo que dice el juego; null si no está abierto o le falta el complemento. Entonces la app sigue con lo que se tocó. */
+    var game: Game? = null
+    /** Milisegundos que faltan para hacerle caso al juego en cada control recién tocado: su respuesta tarda en llegar. */
+    private val fresh = HashMap<Int, Int>()
     var lights = 0; private set
     private var camera = 0
     /** Página del tablero que se ve, para que la PC muestre la misma. */
@@ -71,6 +77,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
         choice = new; this.retarder = 0; reset()
         retarderLine.clear()
         // El camión se queda sin retardador puesto: directo al 0 o, si vJoy no tiene ese botón, bajando.
+        fresh[RETARDER_0] = SETTLE
         if (was > 0) { if (buttons in 1 until RETARDER_0) retarderLine.add(Btn.RET_DOWN, was) else retarderLine.add(RETARDER_0) }
         return null
     }
@@ -87,13 +94,13 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
             if (retarder < DIRECT) { retarderLine.drop(); retarderLine.add(RETARDER_0 + DIRECT); retarder = DIRECT }
             retarderLine.add(if (to > retarder) Btn.RET_UP else Btn.RET_DOWN, kotlin.math.abs(to - retarder))
         }
-        retarder = to
+        retarder = to; fresh[RETARDER_0] = SETTLE
     }
     /** Un nivel más o uno menos; en los topes no manda nada. */
     fun stepRetarder(up: Boolean) {
         val to = retarder + if (up) 1 else -1
         if (to !in 0..maxRetarder) return
-        retarderLine.add(if (up) Btn.RET_UP else Btn.RET_DOWN); retarder = to
+        retarderLine.add(if (up) Btn.RET_UP else Btn.RET_DOWN); retarder = to; fresh[RETARDER_0] = SETTLE
     }
 
     /** Pasa la caja actual de PALANCA a SECUENCIAL o al revés, con la misma regla. */
@@ -139,12 +146,13 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     /** Automática: cambio manual; la marcha la sabe solo el juego. */
     fun manual(up: Boolean) { shifts.add(if (up) Btn.SHIFT_UP else Btn.SHIFT_DOWN) }
 
-    fun toggle(button: Int) { if (!on.remove(button)) on.add(button); pulses.press(button) }
-    fun setWipers(level: Int) { wipers = level; pulses.press(Page.WIPER_OFF + level) }
+    fun toggle(button: Int) { if (!on.remove(button)) on.add(button); pulses.press(button); fresh[button] = SETTLE }
+    fun setWipers(level: Int) { wipers = level; wipersKnown = true; fresh[Btn.WIPERS] = SETTLE; pulses.press(Page.WIPER_OFF + level) }
     /** Posición de la perilla de luces: 0 apagadas, 1 posición, 2 bajas y 3 altas. */
     val beam get() = if (lights == 2 && Btn.HIGH in on) 3 else lights
     /** Gira la perilla. Altas es un interruptor aparte en el juego: se prende sobre las bajas y se apaga al salir. */
     fun setBeam(to: Int) {
+        fresh[Btn.LIGHTS] = SETTLE
         if (to < 3 && on.remove(Btn.HIGH)) lightLine.add(Btn.HIGH)
         if (to < 3 || lights != 2) lightLine.add(Page.LIGHTS_OFF + minOf(to, 2))
         lights = minOf(to, 2)
@@ -152,6 +160,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     }
     /** Un toque en el centro de la perilla: el botón 16 avanza apagadas, posición y bajas; si estaban las altas, antes las quita. */
     fun nextLight() {
+        fresh[Btn.LIGHTS] = SETTLE
         if (beam == 3 && on.remove(Btn.HIGH)) lightLine.add(Btn.HIGH)
         lightLine.add(Btn.LIGHTS); lights = (lights + 1) % 3
     }
@@ -161,8 +170,10 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     fun tap(c: Control) {
         when (c.button) {
             // Los de un paso también mueven el selector que va al lado.
-            Btn.WIPERS -> wipers = (wipers + 1) % (Page.WIPER_LEVELS + 1)
-            Page.WIPER_BACK -> wipers = maxOf(wipers - 1, 0)
+            Btn.WIPERS, Page.WIPER_BACK -> {
+                if (wipersKnown) wipers = if (c.button == Btn.WIPERS) (wipers + 1) % (Page.WIPER_LEVELS + 1) else maxOf(wipers - 1, 0)
+                fresh[Btn.WIPERS] = SETTLE
+            }
             in Page.CAMERAS -> camera = c.button
         }
         if (c.kind == Kind.SWITCH) toggle(c.button) else pulses.press(c.button)
@@ -175,11 +186,12 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
         if (camera != 0) add(camera)
         if (lights != 0) add(Btn.LIGHTS)
         if (retarder > 0) add(Btn.RET_UP)
-        // La PC no sabría en qué están el rango y el splitter de una Raiden: solo viaja como luz, no aprieta nada.
-        grid?.let { if (choice.model!!.splits) { if (it.range > 0) add(Btn.RANGE); if (it.high) add(Btn.SPLIT) } }
-        add(Page.WIPER_OFF + wipers); add(Page.LIGHTS_OFF + lights)
+        // La PC no sabría en qué están el rango y el splitter de esta H: solo viaja como luz, no aprieta nada.
+        grid?.let { if (it.range > 0) add(Btn.RANGE); if (it.high) add(Btn.SPLIT) }
+        if (wipersKnown) add(Page.WIPER_OFF + wipers)
+        add(Page.LIGHTS_OFF + lights)
     }
-    fun turnSignal(button: Int) { signal = if (signal == button) 0 else button; pulses.press(button) }
+    fun turnSignal(button: Int) { signal = if (signal == button) 0 else button; pulses.press(button); fresh[Btn.LEFT] = SETTLE }
     fun setJake(level: Int) {
         val d = level - jake
         if (d != 0) pulses.press(if (d > 0) Btn.JAKE_UP else Btn.JAKE_DOWN, kotlin.math.abs(d))
@@ -195,7 +207,29 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     fun frame(ms: Int): ByteArray {
         wheel.tick(ms / 1000f)
         if (!shiftPulse.busy) shifts.removeFirstOrNull()?.let { shiftPulse.press(it) }
-        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)).add(retarderLine.tick(ms)).add(lightLine.tick(ms)))
+        val pressed = pulses.tick(ms).add(shiftPulse.tick(ms)).add(retarderLine.tick(ms)).add(lightLine.tick(ms))
+        follow(ms)
+        return packet(pressed)
+    }
+
+    /** Pone la app como está el juego. Lo recién tocado espera: mientras salen los toques y [SETTLE] más. */
+    private fun follow(ms: Int) {
+        for (b in fresh.keys.toList()) if (!pulses.has(b)) fresh[b] = fresh[b]!! - ms
+        if (lightLine.busy) fresh[Btn.LIGHTS] = SETTLE
+        if (retarderLine.busy) fresh[RETARDER_0] = SETTLE
+        fresh.values.removeAll { it <= 0 }
+        val g = game ?: return
+        for ((what, b) in Game.SWITCHES) {
+            val now = g[what] ?: continue
+            if (b !in fresh && (b != Btn.HIGH || Btn.LIGHTS !in fresh)) if (now) on.add(b) else on.remove(b)
+        }
+        val low = g[Game.LOW_BEAM]; val parking = g[Game.PARKING_LIGHT]
+        if (low != null && parking != null && Btn.LIGHTS !in fresh) lights = if (low) 2 else if (parking) 1 else 0
+        val left = g[Game.LEFT]; val right = g[Game.RIGHT]
+        // Las dos a la vez son las de emergencia, que tienen su botón.
+        if (left != null && right != null && Btn.LEFT !in fresh) signal = if (left == right) 0 else if (left) Btn.LEFT else Btn.RIGHT
+        g[Game.WIPERS]?.let { if (Btn.WIPERS !in fresh) { if (!it) { wipers = 0; wipersKnown = true } else if (wipers == 0) { wipers = 1; wipersKnown = false } } }
+        g.retarder?.let { if (RETARDER_0 !in fresh) retarder = minOf(it, maxRetarder) }
     }
 
     /** Último paquete antes de pausar. Un pulso a medias ya llegó a la PC: no se repite al volver. */
@@ -210,5 +244,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     companion object {
         /** Botones 45 a 50: niveles 0 a 5. */
         const val RETARDER_0 = 45; const val DIRECT = 5
+        /** Lo que tarda el juego en contestar un toque, con margen para la red. */
+        const val SETTLE = 900
     }
 }
