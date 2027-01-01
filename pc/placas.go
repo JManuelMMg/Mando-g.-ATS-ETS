@@ -201,19 +201,8 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
-// nowhere es ninguna tecla puesta.
-const nowhere = ^uint32(0)
-
-// grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
-// El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
-func (s *scene) grid(v Look, m *model) {
-	slots, ranges := m.grid(), len(m.groups)
-	here, tier := -1, 0
-	for i, names := range slots {
-		if k := slices.Index(names, v.Gear); k >= 0 {
-			here, tier = i, len(names)-1-k
-		}
-	}
+// gridHead es lo de arriba en las H sin splitter: el nombre y el rango.
+func (s *scene) gridHead(v Look, m *model, ranges, tier int) {
 	s.text(m.brand, 422, 60, 20, white, s.narrow, left)
 	s.text(m.heading(), 422, 87, 20, amber, s.narrow, left)
 	if ranges == 1 {
@@ -236,9 +225,45 @@ func (s *scene) grid(v Look, m *model) {
 		}
 		s.pic(pic, 666, 43, 57, 80)
 	}
+}
+
+// nowhere es ninguna tecla puesta.
+const nowhere = ^uint32(0)
+
+// grid es una Raiden, o una Eaton de Otras, en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
+// El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
+func (s *scene) grid(v Look, m *model) {
+	high := m.splits() && v.On.has(8)
+	find := func(slots [][]string) (int, int) {
+		for i, names := range slots {
+			if k := slices.Index(names, v.Gear); k >= 0 {
+				return i, len(names) - 1 - k
+			}
+		}
+		return -1, 0
+	}
+	slots, ranges := m.grid(high), len(m.groups)
+	here, tier := find(slots)
+	if here < 0 && m.splits() { // una app anterior no dice dónde va el splitter: lo dice la marcha
+		if h, t := find(m.grid(!high)); h >= 0 {
+			high, here, tier = !high, h, t
+			slots = m.grid(high)
+		}
+	}
+	others := m.grid(!high)
+	if m.splits() {
+		s.splitter(high, true)
+		if len(slots[1]) > 1 {
+			s.ranger(v.On.has(7))
+		} else {
+			s.text(v.Gear, 653, 77, 84, amber, s.narrow, center)
+		}
+	} else {
+		s.gridHead(v, m, ranges, tier)
+	}
 
 	const top, mid, bottom = 164., 236., 308.
-	xs := [][]float64{{.18, .5, .82}, {.14, .38, .62, .86}, {.115, .3075, .5, .6925, .885}}[(len(slots)+1)/2-3]
+	xs := [][]float64{{.2, .8}, {.18, .5, .82}, {.14, .38, .62, .86}, {.115, .3075, .5, .6925, .885}}[(len(slots)+1)/2-2]
 	xs = slices.Clone(xs)
 	for i := range xs {
 		xs[i] = gx + xs[i]*gw
@@ -251,6 +276,9 @@ func (s *scene) grid(v Look, m *model) {
 	gap := xs[1] - xs[0]
 	s.box(xs[0], mid-1.5, xs[len(xs)-1], mid+1.5, 0, white)
 	word, wx := min(14, gap*.178), xs[0]+gap*.47
+	if len(xs) == 2 {
+		wx = xs[0] + gap*.24
+	}
 	s.box(wx-word*2, mid-10, wx+word*2, mid+10, 0, ink)
 	s.text("Neutral", wx, mid, word, white, s.plate, center)
 	half := min(36, gap/2-2.5)
@@ -283,7 +311,14 @@ func (s *scene) grid(v Look, m *model) {
 				line(x-half+12, y+33).curve(x-half+5.4, y+33, x-half, y+27.6, x-half, y+21), image.NewUniform(argb(color(last))))
 		}
 		for i, g := range names {
-			s.text(g, x, y-33+(float64(i)+.5)*h, size, pick(i > 0 && i == last && g != v.Gear, white, ink), s.plate, center)
+			cy, col := y-33+(float64(i)+.5)*h, pick(i > 0 && i == last && g != v.Gear, white, ink)
+			if g == others[n][i] {
+				s.text(g, x, cy, size, col, s.plate, center)
+				continue
+			}
+			// Con splitter, como en la Eaton 18: la marcha que da y la flecha de H o L.
+			s.text(g, x-13.5, cy, [2]float64{25, 20}[max(len(g), 2)-2], col, s.plate, center)
+			s.halves(x+6, cy, [2]float64{17, 14}[last], col, high)
 		}
 		s.frame(x-half, y-33, x+half, y+33, 12, 2, white)
 	}

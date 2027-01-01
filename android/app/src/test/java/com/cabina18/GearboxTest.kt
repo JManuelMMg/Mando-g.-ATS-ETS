@@ -57,8 +57,8 @@ class GearboxTest {
     }
     @Test fun `pausar con la H de la 21 cruzando neutral la deja en N`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); val g = c.grid!!
-        g.move(.38f, .5f); g.move(.38f, .8f); c.followGrid(); assertEquals("L3", c.gear); assertEquals(listOf(31, 31, 31), c.presses())
-        c.releaseAll(); assertEquals("con la marcha puesta se queda", "L3", c.gear); assertEquals(emptyList<Int>(), c.presses())
+        g.move(.38f, .5f); g.move(.38f, .8f); c.followGrid(); assertEquals("L5", c.gear); assertEquals(List(5) { 31 }, c.presses())
+        c.releaseAll(); assertEquals("con la marcha puesta se queda", "L5", c.gear); assertEquals(emptyList<Int>(), c.presses())
         g.move(.38f, .5f); c.lastFrame(); assertEquals("N", c.gear); assertEquals(listOf(2), c.presses())
     }
     @Test fun `un empujon es un solo cambio`() {

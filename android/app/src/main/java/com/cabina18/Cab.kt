@@ -169,6 +169,8 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
         if (camera != 0) add(camera)
         if (lights != 0) add(Btn.LIGHTS)
         if (retarder > 0) add(Btn.RET_UP)
+        // La PC no sabría en qué están el rango y el splitter de una Raiden: solo viaja como luz, no aprieta nada.
+        grid?.let { if (choice.model!!.splits) { if (it.range > 0) add(Btn.RANGE); if (it.high) add(Btn.SPLIT) } }
         add(Page.WIPER_OFF + wipers); add(Page.LIGHTS_OFF + lights)
     }
     fun turnSignal(button: Int) { signal = if (signal == button) 0 else button; pulses.press(button) }

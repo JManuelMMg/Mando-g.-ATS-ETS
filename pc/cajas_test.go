@@ -274,11 +274,31 @@ func TestEatonGrids(t *testing.T) {
 	for i, want := range map[int]string{0: "RH/RL /L 5/1 6/2 7/3 8/4", 1: "R3/R2/R1 5/1/LL1 6/2/L 7/3/LL2 8/4/",
 		2: "RH/RL/RDR 6/2/DR1 7/DR5/DR2 8/3/DR3 9/4/1 10/5/DR4", 7: "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/"} {
 		var all []string
-		for _, c := range models[other][i].grid() {
+		for _, c := range models[other][i].grid(false) {
 			all = append(all, strings.Join(c, "/"))
 		}
 		if got := strings.Join(all, " "); got != want {
 			t.Errorf("%s: %s", models[other][i].id(), got)
+		}
+	}
+}
+
+// Las Raiden van como la Eaton 18: pares de marchas que divide el splitter.
+func TestRaidenGrids(t *testing.T) {
+	join := func(slots [][]string) string {
+		var all []string
+		for _, c := range slots {
+			all = append(all, strings.Join(c, "/"))
+		}
+		return strings.Join(all, " ")
+	}
+	for i, want := range map[int][2]string{
+		1: {"RL L1 L3 L5", "RH L2 L4 L6"},
+		6: {"R L11/L1 L13/L3 L15/L5 L17/L7 /L9", "R L12/L2 L14/L4 L16/L6 L18/L8 /L10"},
+		7: {"RH/RL L13/L1 L15/L3 L17/L5 L19/L7 L21/L9 /L11", "RH/RL L14/L2 L16/L4 L18/L6 L20/L8 L21/L10 /L12"}} {
+		m := models[sequential][i]
+		if got := [2]string{join(m.grid(false)), join(m.grid(true))}; got != want {
+			t.Errorf("%s: %q", m.id(), got)
 		}
 	}
 }

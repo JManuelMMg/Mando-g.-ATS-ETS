@@ -229,14 +229,9 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         if (cab.choice.box == Box.EATON10) {
             text(c, "EATON FULLER", 424f, 60f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "10 VELOCIDADES", 424f, 87f, 20f, AMBER, align = Paint.Align.LEFT)
         } else {
-            val live = s.splitActive
-            selector(c, SPLIT_L, SPLIT_R, "SPLITTER SELECTOR", listOf("H", "L"), if (s.splitHigh) 0 else 1, 48f, 554f, live)
-            pic.alpha = if (live) 255 else 80
-            img(c, if (s.splitHigh) R.drawable.split_h else R.drawable.split_l, 471f, 43f, 92f, 78f)
-            pic.alpha = 255
+            drawSplitter(c, s.splitHigh, s.splitActive)
         }
-        selector(c, RANGE_L, RANGE_R, if (s.waiting) "ESPERA" else "RANGE SELECTOR", listOf("HI", "LO"), if (s.high) 0 else 1, 60f, 686f)
-        img(c, if (s.high) R.drawable.range_hi else R.drawable.range_lo, 660f, 43f, 57f, 80f)
+        drawRange(c, s.high, s.waiting)
 
         for (x in COLX) box(c, x - 1.5f, CELL_TOP, x + 1.5f, CELL_BOTTOM, 0f, Color.WHITE)
         box(c, COLX[0], GY - 1.5f, COLX[2], GY + 1.5f, 0f, Color.WHITE)
@@ -269,6 +264,19 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             text(c, n, l + 7 + w / 2, y + h / 2 - 2, if (names.size > 2) 19f else 25f, if (!live) Dash.OFF else if (on) INK else CREAM)
         }
     }
+    private fun drawSplitter(c: Canvas, high: Boolean, live: Boolean) {
+        selector(c, SPLIT_L, SPLIT_R, "SPLITTER SELECTOR", listOf("H", "L"), if (high) 0 else 1, 48f, 554f, live)
+        pic.alpha = if (live) 255 else 80
+        img(c, if (high) R.drawable.split_h else R.drawable.split_l, 471f, 43f, 92f, 78f)
+        pic.alpha = 255
+    }
+    private fun drawRange(c: Canvas, high: Boolean, waiting: Boolean) {
+        selector(c, RANGE_L, RANGE_R, if (waiting) "ESPERA" else "RANGE SELECTOR", listOf("HI", "LO"), if (high) 0 else 1, 60f, 686f)
+        img(c, if (high) R.drawable.range_hi else R.drawable.range_lo, 660f, 43f, 57f, 80f)
+    }
+    /** Tocar una tecla va directo; tocar el dibujo alterna. */
+    private fun grabSplitter(x: Float, y: Float, high: Boolean, toggle: () -> Unit) = tap { if (x > SPLIT_L + 58 || high != (keyAt(y, 2) == 0)) toggle() }
+    private fun grabRange(x: Float, y: Float, high: Boolean, toggle: () -> Unit) = tap { if (x > RANGE_L + 70 || high != (keyAt(y, 2) == 0)) toggle() }
     /** Tecla del selector que está a esa altura. */
     private fun keyAt(y: Float, n: Int) = ((y - KEYS_T) / (KEYS_B - KEYS_T) * n).toInt().coerceIn(0, n - 1)
 
@@ -305,13 +313,13 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         cellFrame(c, x, y, bg, bg) { text(c, name, if (split) x - 12 else x, y, if (split) 27f else 36f, INK, plateFont); if (split) arrows(c, x + 10, y, 17f, INK) }
     }
     /** H y L con la flecha rellena en la posición actual del splitter. */
-    private fun arrows(c: Canvas, x: Float, cy: Float, step: Float, color: Int) {
+    private fun arrows(c: Canvas, x: Float, cy: Float, step: Float, color: Int, high: Boolean = cab.shifter.splitHigh) {
         for (i in 0..1) {
             val y = cy + (i - .5f) * step
             text(c, if (i == 0) "H" else "L", x + 4, y, 12f, color, plateFont)
             path.rewind(); path.moveTo(x + 21, y - 5); path.lineTo(x + 12.5f, y); path.lineTo(x + 21, y + 5); path.close()
             p.color = color; p.strokeWidth = 1.3f
-            p.style = if ((i == 0) == cab.shifter.splitHigh) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+            p.style = if ((i == 0) == high) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             c.drawPath(path, p)
         }
     }
@@ -395,17 +403,22 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     private fun drawGrid(c: Canvas, g: RangeShifter) {
         val m = cab.choice.model!!; val xs = g.columns.map { GX + it * GW }; val gap = xs[1] - xs[0]
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, m.brand, 422f, 60f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, if (m.number.all { it.isDigit() }) "${m.number} VELOCIDADES" else m.number, 422f, 87f, 20f, AMBER, align = Paint.Align.LEFT)
-        if (g.ranges == 1) text(c, cab.gear, 660f, 75f, 84f, AMBER)
-        else {
-            selector(c, GRID_L, RANGE_R, if (g.waiting) "ESPERA" else "RANGE SELECTOR", m.groups.map { it.first }.reversed(), g.ranges - 1 - g.range, 88f, 692f)
-            img(c, when (g.range) { 0 -> R.drawable.range_lo; g.ranges - 1 -> R.drawable.range_hi; else -> R.drawable.range_mid }, 666f, 43f, 57f, 80f)
+        if (m.splits) {
+            drawSplitter(c, g.high, true)
+            if (g.ranges == 1) text(c, cab.gear, 653f, 77f, 84f, AMBER) else drawRange(c, g.range > 0, g.waiting)
+        } else {
+            text(c, m.brand, 422f, 60f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, if (m.number.all { it.isDigit() }) "${m.number} VELOCIDADES" else m.number, 422f, 87f, 20f, AMBER, align = Paint.Align.LEFT)
+            if (g.ranges == 1) text(c, cab.gear, 660f, 75f, 84f, AMBER)
+            else {
+                selector(c, GRID_L, RANGE_R, if (g.waiting) "ESPERA" else "RANGE SELECTOR", m.groups.map { it.first }.reversed(), g.ranges - 1 - g.range, 88f, 692f)
+                img(c, when (g.range) { 0 -> R.drawable.range_lo; g.ranges - 1 -> R.drawable.range_hi; else -> R.drawable.range_mid }, 666f, 43f, 57f, 80f)
+            }
         }
 
         // Si la última columna solo tiene casilla arriba, su línea termina en neutral.
         xs.forEachIndexed { i, x -> box(c, x - 1.5f, GRID_TOP, x + 1.5f, if (i * 2 + 2 > m.slots) GRID_Y + 1.5f else GRID_BOTTOM, 0f, Color.WHITE) }
         box(c, xs[0], GRID_Y - 1.5f, xs.last(), GRID_Y + 1.5f, 0f, Color.WHITE)
-        val word = minOf(14f, gap * .178f); val mid = xs[0] + gap * .47f
+        val word = minOf(14f, gap * .178f); val mid = xs[0] + gap * if (xs.size == 2) .24f else .47f
         box(c, mid - word * 2, GRID_Y - 10, mid + word * 2, GRID_Y + 10, 0f, INK); text(c, "Neutral", mid, GRID_Y, word, Color.WHITE, plateFont)
 
         val half = minOf(36f, gap / 2 - 2.5f)
@@ -413,11 +426,14 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             val x = xs[(slot - 1) / 2]; val y = if (slot % 2 == 1) GRID_TOP else GRID_BOTTOM
             dst.set(x - half, y - 33, x + half, y + 33); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
             c.save(); c.clipPath(path)
-            val names = m.labels(slot); val h = 66f / names.size; val size = when (names.size) { 1 -> 34f; 2 -> 28f; else -> 21f }
+            val names = m.labels(slot, g.high); val other = m.labels(slot, !g.high); val h = 66f / names.size; val size = when (names.size) { 1 -> 34f; 2 -> 28f; else -> 21f }
             names.forEachIndexed { i, n ->
                 val on = n == cab.gear; val low = i > 0 && i == names.size - 1
                 box(c, x - half, y - 33 + i * h, x + half, y - 33 + (i + 1) * h, 0f, if (on) AMBER else if (n == "") GAP else if (low) INK else if (i == 0) Color.WHITE else SILVER)
-                text(c, n, x, y - 33 + (i + .5f) * h, size, if (low && !on) Color.WHITE else INK, plateFont)
+                val cy = y - 33 + (i + .5f) * h; val ink = if (low && !on) Color.WHITE else INK
+                // Con splitter, como en la Eaton 18: la marcha que da y la flecha de H o L.
+                if (n == other[i]) text(c, n, x, cy, size, ink, plateFont)
+                else { text(c, n, x - 13.5f, cy, if (n.length > 2) 20f else 25f, ink, plateFont); arrows(c, x + 6, cy, if (names.size == 1) 17f else 14f, ink, g.high) }
             }
             c.restore(); frame(c, x - half, y - 33, x + half, y + 33, 12f, 2f, Color.WHITE)
         }
@@ -771,6 +787,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** La H de las Raiden y las Eaton de Otras. Dejar el dedo quieto en neutral empareja, como mantener N. */
     private fun grabGrid(g: RangeShifter, x: Float, y: Float): Grip? = when {
         y >= 345 -> grabMode(x)
+        y < SEL_B + 2 && cab.choice.model!!.splits ->
+            if (x < RANGE_L - 3) grabSplitter(x, y, g.high) { g.toggleSplit(); cab.followGrid() } else if (g.ranges == 1) null else grabRange(x, y, g.range > 0) { g.changeRange(g.range == 0) }
         y < SEL_B + 2 -> if (x < GRID_L || g.ranges == 1) null else if (x < GRID_L + 98) tap { g.chooseRange(g.ranges - 1 - keyAt(y, g.ranges)) } else tap { g.changeRange(y < 83) }
         else -> own("lever") {
             if (g.slot == 0 && abs(y - GRID_Y) < GRID_H * .1f) postDelayed(resync, 600)
@@ -829,8 +847,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         cab.stepped -> grabStepped(x, y)
         !cab.choice.box.isH -> grabSelector(x, y)
         y < SEL_B + 2 -> cab.shifter.let { s -> when {
-            x < RANGE_L - 3 -> if (!s.splitActive) null else tap { if (x > SPLIT_L + 58 || s.splitHigh != (keyAt(y, 2) == 0)) s.toggleSplit() }
-            else -> tap { if (x > RANGE_L + 70 || s.high != (keyAt(y, 2) == 0)) s.toggleRange() }
+            x < RANGE_L - 3 -> if (!s.splitActive) null else grabSplitter(x, y, s.splitHigh, s::toggleSplit)
+            else -> grabRange(x, y, s.high, s::toggleRange)
         } }
         else -> own("lever") {
             val mv = { px: Float, py: Float ->

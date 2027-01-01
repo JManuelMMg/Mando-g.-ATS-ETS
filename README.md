@@ -21,7 +21,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.8. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.9. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -43,7 +43,7 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 | Caja | Cómo se maneja | Ejemplos |
 |---|---|---|
-| **1. Secuencial** | Palanca en H, con uno, dos o tres rangos según el modelo | Raiden de 5, 6, 10, 12, 13, 15, 18, 21, 22 y 18 + RET |
+| **1. Secuencial** | Palanca en H con splitter y rango | Raiden de 5, 6, 10, 12, 13, 15, 18, 21, 22 y 18 + RET |
 | **2. Automática** | Selector R, N, D y botones + y −. Puedes elegir el modelo para ver sus marchas | 34 modelos: Allison, Caterpillar, Eaton UltraShift y Endurant, PACCAR, Detroit, Mack, Volvo, Scania y Raiden |
 | **3. Eaton Fuller 10** | Palanca en H con rango | FRO-15210C, FRO-16210C |
 | **4. Eaton Fuller 13** | H con rango; el splitter solo sirve de 5 a 8 | RTLO-16913A, RTLO-18913A, RTLO-20913A |
@@ -58,22 +58,28 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 ### Palanca en H de las Raiden y las Eaton de Otras
 
-En PALANCA, todas las Raiden y las Eaton 8LL, 9, 11 y 15 y Fuller RT 18 se manejan con una **H como la de la Eaton 18**. Cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la Eaton 11 y la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
+En PALANCA, todas las Raiden y las Eaton 8LL, 9, 11 y 15 y Fuller RT 18 se manejan con una **H como la de la Eaton 18**.
+
+**Las Raiden llevan splitter y rango.** Cada posición tiene un par de marchas por rango: con el splitter en **L** da la baja del par y en **H** la alta (L1 y L2, L3 y L4…). La placa escribe la que da ahora. El splitter cambia al momento, también con la marcha puesta; el rango entra al pasar por neutral. En el juego no hay que asignar nada más: la app manda los cambios de subir y bajar que hagan falta.
+
+**En las Eaton y la Fuller de Otras** cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la Eaton 11 y la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
 
 ![Las demás Raiden en palanca](docs/capturas/raiden-h.jpg)
 
-| Raiden | Marchas por rango | Reversa |
-|---|---|---|
-| 5 | 6, sin rango | R |
-| 6 | 6, sin rango | RL y RH, cada una en su casilla |
-| 10 | 5 + 5 | R |
-| 12 | 6 + 6 | RL en BAJAS, RH en ALTAS |
-| 13 | 7 + 6 | R |
-| 15 | 5 + 5 + 5 | R |
-| 18 | 6 + 6 + 6 | R |
-| 21 | 7 + 7 + 7 | RL en BAJAS, RH en MEDIAS o ALTAS |
-| 22 | 8 + 7 + 7 | R |
-| 18 + RET (20 marchas) | 7 + 7 + 6 | R |
+| Raiden | Rango LO | Rango HI | Reversa |
+|---|---|---|---|
+| 5 | L1 a L6 | sin rango | R |
+| 6 | L1 a L6 | sin rango | RL con el splitter en L, RH en H |
+| 10 | L1 a L6 | L7 a L10 | R |
+| 12 | L1 a L6 | L7 a L12 | RL en LO, RH en HI |
+| 13 | L1 a L8 | L9 a L13 | R |
+| 15 | L1 a L8 | L9 a L15 | R |
+| 18 | L1 a L10 | L11 a L18 | R |
+| 21 | L1 a L12 | L13 a L21 | RL en LO, RH en HI |
+| 22 | L1 a L12 | L13 a L22 | R |
+| 18 + RET (20 marchas) | L1 a L10 | L11 a L20 | R |
+
+La L13, la L15 y la L21, cuando son la última, no tienen par: dan lo mismo en H y en L.
 
 ![Las Eaton de Otras en palanca](docs/capturas/eaton-h.jpg)
 
@@ -89,10 +95,10 @@ La reversa que entra depende del rango: con el más bajo, la más lenta.
 
 Este reparto es de la app, para manejarlas cómodo; el juego solo recibe subir, bajar y neutral.
 
-- **Rango:** toca arriba a la derecha; la mitad de arriba sube y la de abajo baja.
-- **Como en la 18, el rango se prepara antes:** con una marcha puesta dice *ESPERA* y entra al pasar por neutral. En la 21, de L7 a L8: sube a MEDIAS y lleva la palanca a la primera posición.
+- **Rango:** toca su tecla arriba a la derecha de la placa.
+- **Como en la 18, el rango se prepara antes:** con una marcha puesta dice *ESPERA* y entra al pasar por neutral. En la 21, de L12 a L13: pon HI y L, y lleva la palanca a la primera posición.
 - **Neutral:** suelta la palanca en el centro. Dejar el dedo quieto ahí empareja la caja.
-- **Franja gris vacía:** ese rango no tiene marcha ahí (L7 en la 13 y L8 en la 22 solo existen en BAJAS). Si llevas la palanca, queda en N.
+- **Franja gris vacía:** ese rango no tiene marcha ahí (L11 y L12 en la Raiden 21 solo existen en LO). Si llevas la palanca, queda en N.
 - **Saltar marchas:** el juego cambia de una en una, así que la app manda sola los cambios que falten, uno cada 0,22 segundos. De una marcha a la siguiente es un solo cambio. En ATS la transmisión va en *Secuencial*, igual que en los dos modos.
 
 ### Las demás
@@ -141,7 +147,7 @@ Orden de las marchas en SECUENCIAL:
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
 - **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
-- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13 y la 18; las demás H solo llevan rango.
+- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13, la 18 y las Raiden; las demás H solo llevan rango.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
 La ventana de la PC dibuja la misma placa y la misma página del tablero, con el modelo, el modo, la marcha y los niveles del teléfono.

@@ -117,6 +117,7 @@ class Shifter(private val box: Box = Box.EATON18) {
  */
 class RangeShifter(private val model: Model) {
     val columns = when ((model.slots + 1) / 2) {
+        2 -> listOf(.2f, .8f)
         3 -> listOf(.18f, .5f, .82f)
         4 -> listOf(.14f, .38f, .62f, .86f)
         else -> listOf(.115f, .3075f, .5f, .6925f, .885f)
@@ -127,14 +128,17 @@ class RangeShifter(private val model: Model) {
     /** Rango elegido, desde 0, y el que está engranado. */
     var range = 0; private set
     var engaged = 0; private set
-    val ranges get() = model.groups.size
+    /** Splitter en H; solo lo llevan las Raiden. Cambia al momento, también con la marcha puesta. */
+    var high = false; private set
+    val ranges get() = model.ranges
     val waiting get() = range != engaged
 
     /** Casilla, desde 1, primero la de arriba y luego la de abajo de cada columna; 0 en neutral. */
     val slot get() = if (y == .5f) 0 else slotAt(nearest(x), y)
     /** Marcha que pide la palanca: 0 neutral, positivo adelante y negativo reversa. */
-    val target get() = if (slot == 0) 0 else model.at(slot, engaged)
+    val target get() = if (slot == 0) 0 else model.at(slot, engaged, high)
 
+    fun toggleSplit() { high = !high }
     fun changeRange(up: Boolean) = chooseRange(range + if (up) 1 else -1)
     fun chooseRange(to: Int) { range = to.coerceIn(0, ranges - 1); if (slot == 0) engaged = range }
 

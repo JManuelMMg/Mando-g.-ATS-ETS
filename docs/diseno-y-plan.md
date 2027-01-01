@@ -56,6 +56,9 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 ## Selectores de splitter y rango (versión 1.8)
 `CabinView.selector` en la app y `chooser` en la PC dibujan el recuadro, la flecha y las teclas. Cada tecla va directo a su posición; el dibujo alterna o sube y baja un rango. Los botones 7 y 8 no cambian.
 
+## Splitter en las Raiden (versión 1.9)
+Lo pidió el usuario y reemplaza el reparto de las versiones 1.4 y 1.5. `Model.splits`, `at(slot, rango, high)` y `labels` en la app y `pairs` en `pc/cajas.go` reparten las marchas en pares: la mitad en LO y el resto en HI; con tres pares no hay rango. El juego sigue en *Secuencial*, con 31, 32 y 2. El rango y el splitter viajan solo como luces 7 y 8, para que la PC los enseñe: no aprietan esos botones.
+
 ## Deslizadores y perilla de luces (versión 1.7)
 - **Deslizadores:** `CabinView.slide` y `grabSlide` sirven para limpiaparabrisas, retardador y freno de motor, en la placa y en el tablero. El nivel sigue al dedo en pantalla y se manda una vez, al soltar; un gesto cancelado no manda nada. No pasan por el gesto de cambiar de página.
 - **Perilla de luces:** `Cab.setBeam`. OFF, POSICIÓN y BAJAS son directos (42 a 44). ALTAS es un interruptor en el juego (17): va después de las bajas y se apaga antes de salir. Van de a uno con `InLine`, igual que el retardador.

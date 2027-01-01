@@ -12,10 +12,46 @@ var hSteps = map[uint8][2][]string{
 	eaton18: {strings.Fields("LL LH 1L 1H 2L 2H 3L 3H 4L 4H 5L 5H 6L 6H 7L 7H 8L 8H"), {"R1L", "R1H", "R2L", "R2H"}},
 }
 
+// splits dice si la H va como la de la Eaton 18: pares de marchas que divide el splitter, y rango LO o HI.
+func (m *model) splits() bool { return m.brand == "RAIDEN" && !m.automatic }
+
+// pairs son las casillas de una Raiden con el splitter en L o en H. Con tres pares no lleva rango.
+// La última de un número impar no tiene par: es la misma en L y en H.
+func (m *model) pairs(high bool) (slots [][]string) {
+	n, half := (len(m.forward)+1)/2, 0
+	if high {
+		half = 1
+	}
+	low := n
+	if n > 3 {
+		low = (n + 1) / 2
+		back := slices.Clone(m.reverse)
+		slices.Reverse(back)
+		slots = [][]string{back}
+	} else {
+		slots = [][]string{{m.reverse[min(half, len(m.reverse)-1)]}}
+	}
+	name := func(pair int) string { return m.forward[min(pair*2+half, len(m.forward)-1)] }
+	for i := range low {
+		switch {
+		case low == n:
+			slots = append(slots, []string{name(i)})
+		case i < n-low:
+			slots = append(slots, []string{name(low + i), name(i)})
+		default:
+			slots = append(slots, []string{"", name(i)})
+		}
+	}
+	return
+}
+
 // grid son las casillas de la H de varios rangos, primero la de arriba y luego la de abajo de
 // cada columna. En cada una van sus marchas de arriba abajo, del rango alto al bajo; ""
 // donde un rango no tiene marcha.
-func (m *model) grid() (slots [][]string) {
+func (m *model) grid(high bool) (slots [][]string) {
+	if m.splits() {
+		return m.pairs(high)
+	}
 	if len(m.groups) == 1 && len(m.reverse) == 2 { // sin rango, cada reversa tiene su casilla
 		slots = [][]string{{m.reverse[1]}, {m.reverse[0]}}
 	} else {

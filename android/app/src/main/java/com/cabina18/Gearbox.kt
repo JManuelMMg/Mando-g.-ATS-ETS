@@ -43,23 +43,34 @@ class Model(val brand: String, val number: String, val forward: List<String>, va
     val short get() = if (this in AUTOMATICS) number.substringBefore(" (").split(" ").last { w -> w.any { it.isDigit() } } else number
     /** En modo PALANCA se maneja con una H de varios rangos; las demás de subir y bajar enseñan todas sus marchas. */
     val lever get() = brand == "RAIDEN" || brand == "EATON" || brand == "FULLER"
-    /** Casillas de reversa en la H: dos solo si no hay rango que elija entre RL y RH. */
-    private val backs = if (groups.size == 1) reverse.size else 1
-    private val most = groups.maxOf { it.second }
+    /** Las Raiden en H van como la Eaton 18: cada casilla lleva pares de marchas que divide el splitter, y el rango es LO o HI. */
+    val splits get() = brand == "RAIDEN"
+    /** Pares de marchas del rango LO; los demás van en HI. Con tres pares no hace falta rango. */
+    private val pairs = (forward.size + 1) / 2
+    private val lows = if (pairs > 3) (pairs + 1) / 2 else pairs
+    val ranges = if (!splits) groups.size else if (pairs > 3) 2 else 1
+    /** Casillas de reversa en la H: dos solo si no hay rango ni splitter que elija entre RL y RH. */
+    private val backs = if (ranges == 1 && !splits) reverse.size else 1
+    private val most = if (splits) lows else groups.maxOf { it.second }
     /** Casillas de la H, contando la reversa. */
     val slots = backs + most
-    /** Marcha de la casilla [slot] (desde 1) en [range]: positivo adelante, negativo reversa, 0 si no hay. */
-    fun at(slot: Int, range: Int): Int {
-        if (slot <= backs) return if (backs == 2) slot - 3 else -(minOf(range, reverse.size - 1) + 1)
+    /** Marcha de la casilla [slot] (desde 1) en [range], con el splitter en H si [high]: positivo adelante, negativo reversa, 0 si no hay. */
+    fun at(slot: Int, range: Int, high: Boolean = false): Int {
+        if (slot <= backs) return if (backs == 2) slot - 3 else -(minOf(if (ranges == 1 && high) 1 else range, reverse.size - 1) + 1)
+        if (splits) {
+            val pair = slot - backs - 1
+            // La última de un número impar no tiene par: queda la misma en L y en H.
+            return if (pair !in 0 until (if (range == 0) lows else pairs - lows)) 0 else minOf((pair + range * lows) * 2 + (if (high) 2 else 1), forward.size)
+        }
         val count = groups[range].second
         // En la Eaton 9 las altas quedan sobre 1 a 4, como en la calcomanía: la 5 comparte casilla con la 1.
         val i = slot - backs - if (brand == "EATON" && range > 0) most - count else 0
         return if (i !in 1..count) 0 else groups.take(range).sumOf { it.second } + i
     }
     /** Lo escrito en una casilla, de arriba abajo; "" donde un rango no tiene marcha. */
-    fun labels(slot: Int): List<String> =
-        if (slot <= backs && backs == 1) reverse.reversed()
-        else groups.indices.reversed().map { at(slot, it).let { n -> if (n == 0) "" else if (n > 0) forward[n - 1] else reverse[-n - 1] } }
+    fun labels(slot: Int, high: Boolean = false): List<String> =
+        if (slot <= backs && backs == 1 && ranges > 1) reverse.reversed()
+        else (0 until ranges).reversed().map { at(slot, it, high).let { n -> if (n == 0) "" else if (n > 0) forward[n - 1] else reverse[-n - 1] } }
 
     companion object {
         /**

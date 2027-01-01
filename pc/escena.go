@@ -448,15 +448,9 @@ var cells = map[uint8][5][2]string{
 
 func (s *scene) lever(v Look) {
 	if v.Box != eaton10 {
-		live := v.Box == eaton18 || v.High && v.Slot != 1 // la de 13 solo divide de 5 a 8
-		s.chooser(413, 569, "SPLITTER SELECTOR", []string{"H", "L"}, pick(v.Split, 0, 1), 48, 554, live)
-		s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 471, 43, 92, 78)
-		if !live {
-			s.box(470, 42, 564, 122, 0, 0xB00B0B0C)
-		}
+		s.splitter(v.Split, v.Box == eaton18 || v.High && v.Slot != 1) // la de 13 solo divide de 5 a 8
 	}
-	s.chooser(575, 732, "RANGE SELECTOR", []string{"HI", "LO"}, pick(v.High, 0, 1), 60, 686, true)
-	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[v.High], 660, 43, 57, 80)
+	s.ranger(v.High)
 
 	var cx [3]float64
 	for i, c := range cols {
@@ -476,6 +470,19 @@ func (s *scene) lever(v Look) {
 	s.disc(kx, ky, 32, 0xFFD5D7D9)
 	s.pic("knob.webp", kx-30, ky-30, 60, 60)
 	s.text(v.Gear, kx, ky, 18, amber, s.plate, center)
+}
+
+func (s *scene) splitter(high, live bool) {
+	s.chooser(413, 569, "SPLITTER SELECTOR", []string{"H", "L"}, pick(high, 0, 1), 48, 554, live)
+	s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[high], 471, 43, 92, 78)
+	if !live {
+		s.box(470, 42, 564, 122, 0, 0xB00B0B0C)
+	}
+}
+
+func (s *scene) ranger(high bool) {
+	s.chooser(575, 732, "RANGE SELECTOR", []string{"HI", "LO"}, pick(high, 0, 1), 60, 686, true)
+	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[high], 660, 43, 57, 80)
 }
 
 // chooser es un selector de la placa: recuadro, título con flecha hacia su dibujo (px) y una
