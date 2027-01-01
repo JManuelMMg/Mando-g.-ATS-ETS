@@ -3,6 +3,9 @@ package main
 import (
 	"fmt"
 	"math"
+	"net"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -12,13 +15,70 @@ const glow = 250 * time.Millisecond
 
 // Panel guarda lo que enseña la ventana. Lo escribe el programa y lo lee la ventana.
 type Panel struct {
-	mu    sync.Mutex
-	state State
-	until [32]time.Time
-	phone string
-	vjoy  string // estado de vJoy, para mostrar
-	ready bool
-	err   error
+	mu     sync.Mutex
+	state  State
+	until  [32]time.Time
+	phone  string
+	orders chan string // de la ventana al programa: a qué teléfono obedecer
+	phones map[string]found
+	vjoy   string // estado de vJoy, para mostrar
+	ready  bool
+	err    error
+}
+
+type found struct {
+	medium string
+	last   time.Time
+}
+
+// Phone es un teléfono con la app abierta, maneje o no.
+type Phone struct{ IP, Medium string }
+
+// forget es lo que tarda en salir de la lista un teléfono que dejó de buscar.
+const forget = 3 * time.Second
+
+// see anota que un teléfono habló. La app busca una vez por segundo.
+func (p *Panel) see(ip string, now time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f, ok := p.phones[ip]
+	if !ok {
+		f.medium = medium(adapterFor(ip))
+		if p.phones == nil {
+			p.phones = map[string]found{}
+		}
+	}
+	f.last = now
+	p.phones[ip] = f
+}
+
+// forgetPhones vacía la lista; los que sigan buscando vuelven a salir en un segundo.
+func (p *Panel) forgetPhones() { p.mu.Lock(); clear(p.phones); p.mu.Unlock() }
+
+// medium dice por dónde llegó un teléfono según el nombre que Windows da a la red.
+func medium(adapter string) string {
+	n := strings.ToLower(adapter)
+	switch {
+	case strings.Contains(n, "bluetooth"):
+		return "Bluetooth"
+	case strings.Contains(n, "wi-fi"), strings.Contains(n, "wifi"), strings.Contains(n, "wlan"):
+		return "Wi-Fi"
+	}
+	return "Red local"
+}
+
+// adapterFor da el nombre de la red de esta PC a la que pertenece ip.
+func adapterFor(ip string) string {
+	all, _ := net.Interfaces()
+	for _, i := range all {
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.Contains(net.ParseIP(ip)) {
+				return i.Name
+			}
+		}
+	}
+	return ""
 }
 
 // View es una foto del panel, lista para pintar.
@@ -26,9 +86,11 @@ type View struct {
 	Wheel              int // grados, de -450 a 450
 	Gas, Brake, Clutch int // por ciento
 	Gear               string
-	Slot               int // casilla de la palanca: botón 1 a 6, o 0 en neutral
+	Slot               int  // casilla de la palanca: botón 1 a 6, o 0 en neutral
+	High, Split        bool // rango alto y splitter H
 	Lit                uint32
 	Phone              string
+	Phones             [4]Phone
 	VJoy               string
 	Ready              bool
 	Err                string
@@ -65,12 +127,25 @@ func (p *Panel) View(now time.Time) View {
 	v := View{
 		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
-		Gear: gear(s.Buttons), Slot: slot(s.Buttons), Phone: p.phone, VJoy: p.vjoy, Ready: p.ready,
+		Gear: gear(s.Buttons), Slot: slot(s.Buttons),
+		High: s.Buttons>>6&1 == 1, Split: s.Buttons>>7&1 == 1, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready,
 	}
 	for b := 8; b < 30; b++ {
 		if s.Buttons>>b&1 == 1 || now.Before(p.until[b]) {
 			v.Lit |= 1 << b
 		}
+	}
+	ips := make([]string, 0, len(p.phones))
+	for ip, f := range p.phones {
+		if now.Sub(f.last) > forget {
+			delete(p.phones, ip)
+		} else {
+			ips = append(ips, ip)
+		}
+	}
+	slices.Sort(ips)
+	for i, ip := range ips[:min(len(ips), len(v.Phones))] {
+		v.Phones[i] = Phone{ip, p.phones[ip].medium}
 	}
 	if p.err != nil {
 		v.Err = p.err.Error()

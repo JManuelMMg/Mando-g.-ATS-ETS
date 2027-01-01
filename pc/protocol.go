@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -46,6 +47,9 @@ func release(p Pad) error {
 // Session decide a qué teléfono se obedece y cuándo soltar los controles.
 type Session struct {
 	pad     Pad
+	only    string                         // IP del teléfono elegido; "" acepta al primero que llegue
+	orders  <-chan string                  // elecciones hechas en la ventana
+	see     func(ip string, now time.Time) // avisa de cada teléfono que habla
 	phone   string
 	last    time.Time
 	lastAck time.Time
@@ -57,6 +61,9 @@ func (s *Session) Packet(from string, b []byte, now time.Time) (ack bool, err er
 	st, err := decode(b)
 	if err != nil {
 		return false, nil
+	}
+	if s.only != "" && !strings.HasPrefix(from, s.only+":") {
+		return false, nil // se eligió otro
 	}
 	if s.phone != "" && s.phone != from {
 		return false, nil // ya hay otro teléfono manejando
@@ -73,6 +80,26 @@ func (s *Session) Packet(from string, b []byte, now time.Time) (ack bool, err er
 		s.lastAck = now
 	}
 	return ack, s.pad.Apply(st)
+}
+
+func (s *Session) seen(ip string, now time.Time) {
+	if s.see != nil {
+		s.see(ip, now)
+	}
+}
+
+// nobody, en lugar de una IP, no acepta a ningún teléfono.
+const nobody = "-"
+
+// Only deja manejar solo al teléfono de esa IP; "" vuelve a aceptar al primero.
+// Si manejaba otro, suelta todo y devuelve true.
+func (s *Session) Only(ip string) (bool, error) {
+	s.only = ip
+	if s.phone == "" || ip == "" || strings.HasPrefix(s.phone, ip+":") {
+		return false, nil
+	}
+	s.phone = ""
+	return true, s.pad.Apply(neutral)
 }
 
 // Tick suelta todo si el teléfono dejó de hablar. Devuelve true al perderlo.

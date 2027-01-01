@@ -23,7 +23,12 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 
 ## Ventana de la PC
 Solo muestra lo que llega del teléfono; no manda nada de vuelta, así que no cambian la app ni el protocolo. Los botones 11 en adelante viajan como pulsos, por lo que se ve el toque y no si el interruptor quedó encendido.
-Opciones vistas: navegador por dentro (gasta mucha memoria), biblioteca gráfica (dependencia grande) y **ventana propia de Windows con user32 y gdi32: elegida**, sin nada que instalar.
+La ventana repite las dos pantallas de la app con las medidas de `CabinView.kt` (`pc/escena.go`) y un encabezado de conexiones. Dibuja Go y Windows solo muestra la imagen: así se ve igual que el teléfono y se puede probar sin Windows (`CAPTURAS=carpeta go test ./...` guarda las vistas). Repinta solo la parte que cambió.
+Un navegador por dentro gastaría mucha más memoria; se descartó.
+
+**Elegir teléfono:** la app pregunta `C18?` una vez por segundo mientras nadie le confirma; con eso la PC arma la lista. Solo el bucle de red usa el mando, así que la ventana le manda la elección por un canal.
+
+**Bluetooth:** se usa la red PAN que comparte el teléfono. La app ya pregunta en todas sus redes, por lo que no hay que cambiarla. Un enlace Bluetooth directo (RFCOMM) pediría permisos, otra versión de la app y código nuevo en los dos lados.
 
 ## Tareas
 1. Lógica pura con pruebas: palanca, pedales, volante, paquete, pulsos.

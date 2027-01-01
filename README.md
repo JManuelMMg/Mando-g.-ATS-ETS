@@ -8,12 +8,15 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 
 ![Ventana del programa de la PC](docs/capturas/pc.png)
 
+![Lista de teléfonos y conexión por Wi-Fi o Bluetooth](docs/capturas/pc-conexiones.png)
+
 ## Qué hace
 - **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
 - **Caja de 18 velocidades** en H con rango y splitter. Si cambias el rango con una marcha puesta, espera a que pases por neutral.
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
-- **Ventana en la PC:** muestra en vivo la conexión, el volante, los pedales, la marcha y cada botón que tocas. Es solo para ver; todo se maneja desde el teléfono.
+- **Ventana en la PC:** se ve igual que el teléfono y muestra en vivo lo que mueves. Es solo para ver; todo se maneja desde el teléfono.
+- **Conexiones:** el encabezado dice qué teléfono maneja y por dónde. En *Conexiones* ves los teléfonos con la app abierta, eliges uno, lo desconectas o buscas de nuevo.
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
@@ -47,6 +50,15 @@ Teléfono (app) --Wi-Fi, UDP 28460--> Cabina18-PC.exe --> vJoy --> juego
 2. Conecta el teléfono a la **misma red Wi-Fi** que la PC y abre **Cabina 18**.
 3. El punto junto a la marcha se pone **verde** al conectar. Si sigue rojo, toca la marcha y escribe la IP que muestra el programa de la PC.
 
+### Conectar por Bluetooth, sin Wi-Fi
+La app y el programa hablan por red, así que se usa la red que el teléfono comparte por Bluetooth. **Falta probarlo con equipos reales.**
+1. En el programa de la PC: *Conexiones > Emparejar Bluetooth*. Empareja el teléfono en la pantalla de Windows que se abre.
+2. En el teléfono, activa *Compartir Internet por Bluetooth* (suele estar en *Zona Wi-Fi / Compartir conexión*).
+3. En Windows: *Configuración > Bluetooth y dispositivos > Dispositivos*, abre el teléfono y, en *Red de área personal (PAN)*, pulsa *Unirse*.
+4. Abre **Cabina 18**. Si tenías una IP escrita, bórrala para que busque sola.
+
+Mientras esté unida, la PC puede gastar los datos móviles del teléfono. Si no conecta, permite `Cabina18-PC.exe` también en **redes públicas** del firewall: Windows puede tratar así la red Bluetooth. Por Wi-Fi la respuesta suele ser más rápida.
+
 ## 3. En ATS
 Abre primero el programa de la PC y luego el juego. Los nombres exactos del menú pueden variar en la 1.62.
 
@@ -79,6 +91,7 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.
+- **Desconecté el teléfono y no vuelve solo:** es a propósito. Pulsa *Conectar* junto al teléfono, o *Buscar de nuevo* para aceptar al primero que aparezca.
 - **Una luz del tablero no coincide con el camión:** el teléfono todavía no lee el juego, solo recuerda lo que tocaste. Usa la tecla del juego en el teclado una vez para emparejarlos.
 - **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás en la ventana lo que llega.
 
@@ -87,4 +100,4 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 - Para firmar la app con tu propia llave, pon `cabina18.keystore` en `android/`. Sin ella se usa la llave de pruebas de tu PC. **No la subas al repositorio.**
 - PC: `cd pc && GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui" -o build/Cabina18-PC.exe .`
 
-Tipografías: Barlow Condensed y Liberation Sans, ambas con licencia SIL OFL (ver `docs/licencias`). Las piezas 3D se generan con `docs/render-3d/render.py`.
+Tipografías: Barlow Condensed y Liberation Sans, ambas con licencia SIL OFL (ver `docs/licencias`). Las imágenes y letras de `pc/recursos` son copias de las de la app. Las piezas 3D se generan con `docs/render-3d/render.py`.

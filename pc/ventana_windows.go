@@ -1,74 +1,48 @@
 package main
 
 import (
-	"fmt"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 )
 
-// La ventana usa solo lo que trae Windows (user32 y gdi32), para gastar poca memoria.
+// La ventana usa solo lo que trae Windows; el dibujo lo hace escena.go.
 
 const (
 	wmDestroy    = 0x02
 	wmPaint      = 0x0F
 	wmClose      = 0x10
-	wmEndSession = 0x16
 	wmEraseBkgnd = 0x14
+	wmEndSession = 0x16
+	wmKeyDown    = 0x100
 	wmTimer      = 0x113
+	wmMouseMove  = 0x200
+	wmClick      = 0x201
 	wmDpiChanged = 0x2E0
 
-	winStyle   = 0x00CA0000 // título, menú y minimizar; tamaño fijo
-	winW, winH = 720, 404   // medidas a 96 ppp
-
-	dtCenter    = 0x1
-	dtRight     = 0x2
-	dtMiddle    = 0x24 // centrado vertical, una línea
-	dtWordBreak = 0x10
+	winStyle = 0x00CA0000 // título, menú y minimizar; tamaño fijo
 
 	maxWait = 4 * time.Second // Windows mata el programa si tarda más de 5 s en cerrar
 )
 
-// Colores de la app, en el orden que usa Windows (azul, verde, rojo).
-const (
-	colBack  = 0x080D1A
-	colPanel = 0x15181E
-	colKey   = 0x2C2E33
-	colInk   = 0x0C0B0B
-	colCream = 0xE4EFF6
-	colDim   = 0xAFABA9
-	colAmber = 0x40B6FF
-	colGreen = 0x97FF5D
-	colRed   = 0x3D4AFF
-)
-
 var (
-	user32 = syscall.NewLazyDLL("user32.dll")
-	gdi32  = syscall.NewLazyDLL("gdi32.dll")
+	user32  = syscall.NewLazyDLL("user32.dll")
+	gdi32   = syscall.NewLazyDLL("gdi32.dll")
+	shell32 = syscall.NewLazyDLL("shell32.dll")
 
 	beginPaint     = user32.NewProc("BeginPaint")
 	endPaint       = user32.NewProc("EndPaint")
-	fillRect       = user32.NewProc("FillRect")
-	drawText       = user32.NewProc("DrawTextW")
 	invalidateRect = user32.NewProc("InvalidateRect")
 	destroyWindow  = user32.NewProc("DestroyWindow")
 	defWindowProc  = user32.NewProc("DefWindowProcW")
-	setWindowPos   = user32.NewProc("SetWindowPos")
-	adjustRect     = user32.NewProc("AdjustWindowRectEx")
+	isIconic       = user32.NewProc("IsIconic")
+	loadCursor     = user32.NewProc("LoadCursorW")
+	setCursor      = user32.NewProc("SetCursor")
 	messageBox     = user32.NewProc("MessageBoxW")
-
-	createDC     = gdi32.NewProc("CreateCompatibleDC")
-	createBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	createBrush  = gdi32.NewProc("CreateSolidBrush")
-	createFont   = gdi32.NewProc("CreateFontW")
-	selectObject = gdi32.NewProc("SelectObject")
-	deleteObject = gdi32.NewProc("DeleteObject")
-	deleteDC     = gdi32.NewProc("DeleteDC")
-	bitBlt       = gdi32.NewProc("BitBlt")
-	setTextColor = gdi32.NewProc("SetTextColor")
-	setBkMode    = gdi32.NewProc("SetBkMode")
+	setDIBits      = gdi32.NewProc("SetDIBitsToDevice")
 )
 
 type wndClass struct {
@@ -98,6 +72,17 @@ type paintStruct struct {
 	reserved        [32]byte
 }
 
+// bitmapInfo describe la imagen de Go: 32 bits, de arriba abajo, en orden rojo, verde, azul.
+type bitmapInfo struct {
+	size                   uint32
+	width, height          int32
+	planes, bits           uint16
+	compression, imageSize uint32
+	xppm, yppm             int32
+	used, important        uint32
+	red, green, blue       uint32
+}
+
 func init() { runtime.LockOSThread() } // la ventana vive en el hilo principal
 
 func wide(s string) *uint16 {
@@ -112,10 +97,11 @@ type window struct {
 	end   func()
 	done  <-chan struct{}
 	dpi   int
-	last  View
-	ips   string
+	look  Look
+	scene *scene
 	ticks int
-	fonts map[int]uintptr
+	hand  uintptr
+	arrow uintptr
 }
 
 // show abre la ventana y vuelve cuando se cierra. Antes de cerrarla pide parar con
@@ -125,7 +111,7 @@ func show(p *Panel, end func(), done <-chan struct{}) {
 	if aware := user32.NewProc("SetProcessDpiAwarenessContext"); aware.Find() == nil {
 		aware.Call(^uintptr(3)) // por monitor, versión 2
 	}
-	w := &window{panel: p, end: end, done: done, dpi: 96, last: p.View(time.Now()), ips: myIPs(), fonts: map[int]uintptr{}}
+	w := &window{panel: p, end: end, done: done, dpi: 96, look: Look{View: p.View(time.Now()), IPs: myIPs(), Open: true}}
 	if err := w.open(); err != nil {
 		w.stop()
 		messageBox.Call(0, uintptr(unsafe.Pointer(wide("No pude abrir la ventana: "+err.Error()))), uintptr(unsafe.Pointer(wide("Cabina 18"))), 0x10)
@@ -144,17 +130,18 @@ func show(p *Panel, end func(), done <-chan struct{}) {
 
 func (w *window) open() error {
 	inst, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
-	cursor, _, _ := user32.NewProc("LoadCursorW").Call(0, 32512)
+	w.arrow, _, _ = loadCursor.Call(0, 32512)
+	w.hand, _, _ = loadCursor.Call(0, 32649)
 	icon, _, _ := user32.NewProc("LoadIconW").Call(0, 32512)
 	name := wide("Cabina18")
-	c := wndClass{proc: syscall.NewCallback(w.handle), instance: inst, cursor: cursor, icon: icon, name: name}
+	c := wndClass{proc: syscall.NewCallback(w.handle), instance: inst, icon: icon, name: name}
 	c.size = uint32(unsafe.Sizeof(c))
 	if r, _, err := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&c))); r == 0 {
 		return err
 	}
 	const useDefault = 0x80000000
 	h, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(wide("Cabina 18"))),
-		winStyle, useDefault, useDefault, winW, winH, 0, 0, inst, 0)
+		winStyle, useDefault, useDefault, 700, 700, 0, 0, inst, 0)
 	if h == 0 {
 		return err
 	}
@@ -163,7 +150,7 @@ func (w *window) open() error {
 			w.dpi = int(d)
 		}
 	}
-	w.resize(h)
+	w.resize(h, true)
 	user32.NewProc("SetTimer").Call(h, 1, 33, 0)
 	user32.NewProc("ShowWindow").Call(h, 5)
 	return nil
@@ -198,18 +185,25 @@ func (w *window) handle(h, msg, wp, lp uintptr) uintptr {
 			}
 		default:
 		}
-		v, ips := w.panel.View(time.Now()), w.ips
-		if w.ticks++; v.Phone == "" && w.ticks%90 == 0 { // la red puede cambiar mientras espera
-			ips = myIPs()
-		}
-		if v != w.last || ips != w.ips {
-			w.last, w.ips = v, ips
-			invalidateRect.Call(h, 0, 0)
+		if min, _, _ := isIconic.Call(h); min == 0 { // minimizada no gasta nada
+			w.update(h)
 		}
 	case wmDpiChanged:
 		w.dpi = int(wp & 0xFFFF)
-		w.resize(h)
-		invalidateRect.Call(h, 0, 0)
+		w.resize(h, false)
+	case wmMouseMove:
+		c := w.arrow
+		if w.scene.hit(int(int16(lp)), int(int16(lp>>16))) != "" {
+			c = w.hand
+		}
+		setCursor.Call(c)
+	case wmClick:
+		w.act(h, w.scene.hit(int(int16(lp)), int(int16(lp>>16))))
+	case wmKeyDown:
+		if wp == 0x1B { // Esc cierra la lista, no el programa
+			w.look.Open = false
+			w.update(h)
+		}
 	case wmEraseBkgnd:
 		return 1 // se pinta todo de una vez, sin parpadeo
 	case wmPaint:
@@ -221,142 +215,92 @@ func (w *window) handle(h, msg, wp, lp uintptr) uintptr {
 	return 0
 }
 
-func (w *window) px(v int) int32 { return int32(v * w.dpi / 96) }
-
-func (w *window) resize(h uintptr) {
-	for k, f := range w.fonts {
-		deleteObject.Call(f)
-		delete(w.fonts, k)
+// act hace lo que pide el sitio donde se hizo clic.
+func (w *window) act(h uintptr, do string) {
+	order := func(ip string) {
+		select {
+		case w.panel.orders <- ip:
+			w.look.Only = ip
+		default: // el programa no está leyendo; se puede volver a pulsar
+		}
 	}
-	r := rect{0, 0, w.px(winW), w.px(winH)}
+	switch {
+	case do == "toggle":
+		w.look.Open = !w.look.Open
+	case do == "search":
+		w.panel.forgetPhones()
+		order("")
+	case do == "drop":
+		order(nobody)
+	case strings.HasPrefix(do, "pick:"):
+		order(strings.TrimPrefix(do, "pick:"))
+	case do == "wifi":
+		openSettings("ms-settings:network-wifi")
+	case do == "bluetooth":
+		openSettings("ms-settings:bluetooth")
+	}
+	w.update(h)
+}
+
+func openSettings(page string) {
+	shell32.NewProc("ShellExecuteW").Call(0, uintptr(unsafe.Pointer(wide("open"))), uintptr(unsafe.Pointer(wide(page))), 0, 0, 1)
+}
+
+// update pinta de nuevo lo que haya cambiado.
+func (w *window) update(h uintptr) {
+	v := w.panel.View(time.Now())
+	if v.Phone != "" && w.look.Phone == "" {
+		w.look.Open = false // ya conectó: se ve la cabina
+	}
+	if w.ticks++; v.Phone == "" && w.ticks%90 == 0 { // la red puede cambiar mientras espera
+		w.look.IPs = myIPs()
+	}
+	w.look.View = v
+	if d := w.scene.paint(w.look); !d.Empty() {
+		r := rect{int32(d.Min.X), int32(d.Min.Y), int32(d.Max.X), int32(d.Max.Y)}
+		invalidateRect.Call(h, uintptr(unsafe.Pointer(&r)), 0)
+	}
+}
+
+// resize ajusta la ventana a la pantalla; al abrir, además la centra.
+func (w *window) resize(h uintptr, place bool) {
+	var work rect
+	user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0)
+	height := int(work.bottom-work.top) - 40*w.dpi/96 // menos la barra de título
+	if height < 300 {
+		height = 700
+	}
+	w.scene = newScene(fit(w.dpi, height))
+	w.scene.paint(w.look)
+	debug.FreeOSMemory() // las imágenes originales ya no hacen falta
+	size := w.scene.img.Rect
+	r := rect{0, 0, int32(size.Dx()), int32(size.Dy())}
 	if f := user32.NewProc("AdjustWindowRectExForDpi"); f.Find() == nil {
 		f.Call(uintptr(unsafe.Pointer(&r)), winStyle, 0, 0, uintptr(w.dpi))
 	} else {
-		adjustRect.Call(uintptr(unsafe.Pointer(&r)), winStyle, 0, 0)
+		user32.NewProc("AdjustWindowRectEx").Call(uintptr(unsafe.Pointer(&r)), winStyle, 0, 0)
 	}
-	setWindowPos.Call(h, 0, 0, 0, uintptr(r.right-r.left), uintptr(r.bottom-r.top), 0x16) // sin mover ni activar
-}
-
-func (w *window) font(size int) uintptr {
-	f := w.fonts[size]
-	if f == 0 {
-		f, _, _ = createFont.Call(uintptr(-w.px(size)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide("Segoe UI"))))
-		w.fonts[size] = f
+	cx, cy := r.right-r.left, r.bottom-r.top
+	x, y, flags := int32(0), int32(0), uintptr(0x16) // sin mover ni activar
+	if place {
+		x, y, flags = work.left+max(0, (work.right-work.left-cx)/2), work.top+max(0, (work.bottom-work.top-cy)/2), 0x14
 	}
-	return f
+	user32.NewProc("SetWindowPos").Call(h, 0, uintptr(x), uintptr(y), uintptr(cx), uintptr(cy), flags)
+	invalidateRect.Call(h, 0, 0)
 }
 
 func (w *window) paint(h uintptr) {
 	var ps paintStruct
-	screen, _, _ := beginPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
+	dc, _, _ := beginPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
 	defer endPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
-	width, height := uintptr(w.px(winW)), uintptr(w.px(winH))
-	dc, _, _ := createDC.Call(screen)
-	bmp, _, _ := createBitmap.Call(screen, width, height)
-	oldBmp, _, _ := selectObject.Call(dc, bmp)
-	oldFont, _, _ := selectObject.Call(dc, w.font(13))
-	setBkMode.Call(dc, 1)
-	w.draw(dc)
-	bitBlt.Call(screen, 0, 0, width, height, dc, 0, 0, 0x00CC0020)
-	selectObject.Call(dc, oldFont)
-	selectObject.Call(dc, oldBmp)
-	deleteObject.Call(bmp)
-	deleteDC.Call(dc)
-}
-
-// labels son los botones 9 a 30, en el orden de la tabla del README.
-var labels = [22]string{
-	"Claxon", "Corneta", "◄ Izquierda", "Derecha ►", "Parqueo", "Remolque", "Motor", "Luces",
-	"Altas", "Emergencia", "Limpiador", "Enganche", "Cámara", "Mapa", "Activar", "Retarder −",
-	"Retarder +", "F. motor +", "F. motor −", "Crucero", "Crucero −", "Crucero +",
-}
-
-func (w *window) draw(dc uintptr) {
-	v := w.last
-	box := func(x, y, cx, cy int, color uintptr) {
-		r := rect{w.px(x), w.px(y), w.px(x + cx), w.px(y + cy)}
-		b, _, _ := createBrush.Call(color)
-		fillRect.Call(dc, uintptr(unsafe.Pointer(&r)), b)
-		deleteObject.Call(b)
-	}
-	text := func(s string, x, y, cx, cy, size int, color, flags uintptr) {
-		r := rect{w.px(x), w.px(y), w.px(x + cx), w.px(y + cy)}
-		selectObject.Call(dc, w.font(size))
-		setTextColor.Call(dc, color)
-		drawText.Call(dc, uintptr(unsafe.Pointer(wide(s))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), flags|0x800) // 0x800: & normal
-	}
-	key := func(s string, x, y, cx, cy, size int, on bool) {
-		bg, fg := uintptr(colKey), uintptr(colCream)
-		if on {
-			bg, fg = colAmber, colInk
-		}
-		box(x, y, cx, cy, bg)
-		text(s, x, y, cx, cy, size, fg, dtCenter|dtMiddle)
-	}
-	box(0, 0, winW, winH, colBack)
-
-	// Estado
-	box(0, 0, winW, 66, colPanel)
-	dot := func(ok bool) uintptr {
-		if ok {
-			return colGreen
-		}
-		return colRed
-	}
-	phone, vj := "Esperando el teléfono…", "Abriendo vJoy…"
-	if v.Phone != "" {
-		phone = "Teléfono conectado: " + v.Phone
-	}
-	switch {
-	case v.Ready:
-		vj = v.VJoy
-	case v.Err != "":
-		phone, vj = "Detenido", "Detenido"
-	}
-	text("●", 16, 8, 18, 26, 16, dot(v.Phone != ""), dtMiddle)
-	text(phone, 36, 8, 420, 26, 16, colCream, dtMiddle)
-	text("●", 560, 8, 18, 26, 16, dot(v.Ready), dtMiddle)
-	text(vj, 580, 8, 130, 26, 16, colCream, dtMiddle)
-	hint := "Si no conecta solo, escribe en la app: " + w.ips
-	switch {
-	case v.Phone != "":
-		hint = "Aquí ves lo que mueves en el teléfono."
-	case v.Err != "":
-		hint = ""
-	case w.ips == "":
-		hint = "La PC no tiene red. Conéctala a la misma red que el teléfono."
-	}
-	text(hint, 16, 36, winW-32, 22, 13, colDim, dtMiddle)
-
-	if v.Err != "" {
-		text("No se puede continuar", 32, 96, winW-64, 34, 22, colAmber, dtMiddle)
-		text(v.Err+"\n\nCuando lo arregles, cierra esta ventana y vuelve a abrir el programa.", 32, 142, winW-64, 220, 16, colCream, dtWordBreak)
+	m := w.scene.img
+	top, bottom := max(int(ps.rc.top), 0), min(int(ps.rc.bottom), m.Rect.Dy())
+	if top >= bottom {
 		return
 	}
-
-	// Ejes
-	axis := func(name, value string, y, from, size int) {
-		text(name, 16, y, 80, 22, 14, colCream, dtMiddle)
-		box(96, y+4, 180, 14, colInk)
-		box(96+from, y+4, size, 14, colAmber)
-		text(value, 280, y, 54, 22, 14, colAmber, dtRight|dtMiddle)
-	}
-	axis("Volante", fmt.Sprintf("%d°", v.Wheel), 80, 90+v.Wheel*84/450-6, 12)
-	axis("Gas", fmt.Sprintf("%d%%", v.Gas), 108, 0, v.Gas*180/100)
-	axis("Freno", fmt.Sprintf("%d%%", v.Brake), 136, 0, v.Brake*180/100)
-	axis("Embrague", fmt.Sprintf("%d%%", v.Clutch), 164, 0, v.Clutch*180/100)
-
-	// Palanca: R y LO a la izquierda, y las marchas bajas y altas de cada casilla
-	box(16, 202, 318, 168, colPanel)
-	text("MARCHA", 26, 210, 92, 20, 12, colDim, dtCenter|dtMiddle)
-	text(v.Gear, 22, 238, 100, 60, 38, colAmber, dtCenter|dtMiddle)
-	for i, s := range []string{"R", "LO", "1 / 5", "2 / 6", "3 / 7", "4 / 8"} {
-		key(s, 130+i/2*67, 212+i%2*78, 60, 70, 16, v.Slot == i+1)
-	}
-
-	// Botones
-	for i, s := range labels {
-		key(s, 350+i%4*89, 80+i/4*49, 84, 43, 12, v.Lit>>(i+8)&1 == 1)
-	}
-	text("Deja esta ventana abierta mientras juegas. Al cerrarla se sueltan todos los controles.", 16, 374, winW-32, 24, 12, colDim, dtMiddle)
+	width, rows := m.Rect.Dx(), bottom-top
+	info := bitmapInfo{size: 40, width: int32(width), height: int32(-rows), planes: 1, bits: 32, compression: 3,
+		red: 0xFF, green: 0xFF00, blue: 0xFF0000}
+	setDIBits.Call(dc, 0, uintptr(top), uintptr(width), uintptr(rows), 0, 0, 0, uintptr(rows),
+		uintptr(unsafe.Pointer(&m.Pix[m.PixOffset(0, top)])), uintptr(unsafe.Pointer(&info)), 0)
 }

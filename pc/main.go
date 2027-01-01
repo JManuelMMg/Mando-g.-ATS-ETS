@@ -20,7 +20,7 @@ func main() {
 	ctx, end := context.WithCancel(context.Background())
 	// Para la consola de pruebas: Ctrl+C también suelta los controles.
 	ctx, _ = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	panel, done := &Panel{}, make(chan struct{})
+	panel, done := &Panel{orders: make(chan string, 8)}, make(chan struct{})
 	var err error
 	go func() {
 		defer close(done)
@@ -64,7 +64,7 @@ func run(ctx context.Context, test bool, panel *Panel) error {
 	for _, ip := range localIPs() {
 		fmt.Println("   ", ip)
 	}
-	return serve(ctx, conn, &Session{pad: pad}, func(ip string) {
+	return serve(ctx, conn, &Session{pad: pad, orders: panel.orders, see: panel.see}, func(ip string) {
 		panel.setPhone(ip)
 		if ip != "" {
 			fmt.Println("Teléfono conectado: " + ip)
@@ -81,6 +81,15 @@ func serve(ctx context.Context, conn *net.UDPConn, s *Session, phone func(ip str
 	defer func() { err = errors.Join(err, release(s.pad)) }()
 	buf := make([]byte, 64)
 	for ctx.Err() == nil {
+		select {
+		case ip := <-s.orders:
+			if lost, err := s.Only(ip); err != nil {
+				return err
+			} else if lost {
+				phone("")
+			}
+		default:
+		}
 		conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 		n, from, err := conn.ReadFromUDP(buf)
 		now := time.Now()
@@ -92,12 +101,16 @@ func serve(ctx context.Context, conn *net.UDPConn, s *Session, phone func(ip str
 			// En Windows llega un error si el teléfono cerró su puerto; no es grave.
 			time.Sleep(5 * time.Millisecond)
 		case err == nil && string(buf[:n]) == "C18?":
+			s.seen(from.IP.String(), now)
 			conn.WriteToUDP([]byte("C18!"), from)
 		case err == nil:
 			fresh := s.phone == ""
 			ack, err := s.Packet(from.String(), buf[:n], now)
 			if err != nil {
 				return err
+			}
+			if s.phone == from.String() {
+				s.seen(from.IP.String(), now)
 			}
 			if fresh && s.phone != "" {
 				phone(from.IP.String())
