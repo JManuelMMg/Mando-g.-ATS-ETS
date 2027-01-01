@@ -86,7 +86,7 @@ class Choice(val box: Box, model: Model? = null) {
 /** Marcha de una caja secuencial. Es un cálculo propio: el juego no avisa en cuál está. */
 class Sequence(private val forward: List<String>, private val reverse: List<String>) {
     /** 0 neutral, positivo adelante, negativo reversa. */
-    private var at = 0
+    var at = 0; private set
     val gear get() = if (at == 0) "N" else if (at > 0) forward[at - 1] else reverse[-at - 1]
 
     /** Un cambio; false si ya está en el tope. */

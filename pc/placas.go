@@ -115,6 +115,74 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
+// grid es la Raiden 21 en palanca: una H como la de la Eaton 18 con tres marchas por casilla.
+// El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
+func (s *scene) grid(v Look, m *model) {
+	slot, tier := 0, -1
+	for i, g := range m.forward {
+		if g == v.Gear {
+			slot, tier = i%7+2, i/7
+		}
+	}
+	for i, g := range m.reverse {
+		if g == v.Gear {
+			slot, tier = 1, i
+		}
+	}
+	s.text("RAIDEN", 422, 44, 20, white, s.narrow, left)
+	s.text("21 VELOCIDADES", 422, 70, 20, amber, s.narrow, left)
+	s.text("RANGE", 579, 58, 12, white, s.plate, center)
+	for i, name := range [3]string{"ALTAS", "MEDIAS", "BAJAS"} {
+		s.text(name, 637, 34+float64(i)*24, 18, pick(slot > 1 && tier == 2-i, amber, dim), s.narrow, center)
+	}
+	pic := "range_lo.webp"
+	if slot > 1 && tier > 0 {
+		pic = [3]string{"", "range_mid.webp", "range_hi.webp"}[tier]
+	}
+	s.pic(pic, 672, 19, 56, 78)
+	s.box(417, 97, 728, 98, 0, 0xFF55575B)
+
+	const top, mid, bottom = 138., 222., 306.
+	var xs [4]float64
+	for i := range xs {
+		xs[i] = gx + (.14+.24*float64(i))*gw
+		s.box(xs[i]-1.5, top, xs[i]+1.5, bottom, 0, white)
+	}
+	s.box(xs[0], mid-1.5, xs[3], mid+1.5, 0, white)
+	s.box(463, mid-10, 519, mid+10, 0, ink)
+	s.text("Neutral", 491, mid, 14, white, s.plate, center)
+	for n := 1; n <= 8; n++ {
+		x, y, names := xs[(n-1)/2], top, []string{"RH", "RL"}
+		if n%2 == 0 {
+			y = bottom
+		}
+		if n > 1 {
+			names = []string{m.forward[14+n-2], m.forward[7+n-2], m.forward[n-2]}
+		}
+		h := 72 / float64(len(names))
+		color := func(i int) uint32 {
+			return pick(names[i] == v.Gear, amber, [3]uint32{white, 0xFFB4B7BC, ink}[pick(i == len(names)-1, 2, uint32(i))])
+		}
+		last := len(names) - 1
+		s.box(x-36, y-36, x+36, y+36, 12, color(0))
+		if last == 2 {
+			s.box(x-36, y-36+h, x+36, y-36+2*h, 0, color(1))
+		}
+		t := y + 36 - h
+		s.fill(new(path).move(x-36, t).line(x+36, t).line(x+36, y+24).curve(x+36, y+30.6, x+30.6, y+36, x+24, y+36).
+			line(x-24, y+36).curve(x-30.6, y+36, x-36, y+30.6, x-36, y+24), image.NewUniform(argb(color(last))))
+		for i, g := range names {
+			s.text(g, x, y-36+(float64(i)+.5)*h, 23, pick(i == last && g != v.Gear, white, ink), s.plate, center)
+		}
+		s.frame(x-36, y-36, x+36, y+36, 12, 2, white)
+	}
+	kx, ky := gx+.5*gw, mid
+	if slot > 0 {
+		kx, ky = xs[(slot-1)/2], [2]float64{101 + .42*242, 101 + .58*242}[(slot-1)%2]
+	}
+	s.knob(kx, ky, 27, v.Gear, 18)
+}
+
 // raiden es la placa de las Raiden: cada grupo en una fila, o el modo secuencial.
 func (s *scene) raiden(v Look, m *model) {
 	for i, name := range [2]string{"PALANCA", "SECUENCIAL"} {
@@ -128,6 +196,10 @@ func (s *scene) raiden(v Look, m *model) {
 		s.text(v.Gear, 502.5, 114, 112, amber, s.narrow, center)
 		s.plateNeutral(v, 415, 192, 590, 338, 80, "MANTÉN: EMPAREJAR")
 		s.plateLever(v, 600, 730, 52, 30)
+		return
+	}
+	if m.number == "21" {
+		s.grid(v, m)
 		return
 	}
 	s.text(m.brand, 417, 39, 21, white, s.narrow, left)

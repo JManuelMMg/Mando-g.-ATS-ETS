@@ -51,8 +51,14 @@ class GearboxTest {
         repeat(200) { assertTrue(Integer.bitCount(buttons(c.frame(16))) <= 1) }
     }
     @Test fun `pausar a mitad de un pulso no lo repite al volver`() {
-        val c = Cab(Choice(Box.SEQUENTIAL)); c.up(); c.up(); c.frame(16)
+        val c = Cab(Choice(Box.SEQUENTIAL), setOf(Box.SEQUENTIAL)); c.up(); c.up(); c.frame(16)
         assertEquals(bit(31), buttons(c.lastFrame())); assertEquals(listOf(31), c.presses())
+    }
+    @Test fun `pausar con la H de la 21 cruzando neutral la deja en N`() {
+        val c = Cab(Choice(Box.SEQUENTIAL)); val g = c.grid!!
+        g.move(.38f, .5f); g.move(.38f, .8f); c.followGrid(); assertEquals("L3", c.gear); assertEquals(listOf(31, 31, 31), c.presses())
+        c.releaseAll(); assertEquals("con la marcha puesta se queda", "L3", c.gear); assertEquals(emptyList<Int>(), c.presses())
+        g.move(.38f, .5f); c.lastFrame(); assertEquals("N", c.gear); assertEquals(listOf(2), c.presses())
     }
     @Test fun `un empujon es un solo cambio`() {
         val l = PushLever()

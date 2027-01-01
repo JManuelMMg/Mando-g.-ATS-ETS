@@ -95,6 +95,45 @@ class Shifter(private val box: Box = Box.EATON18) {
     }
 }
 
+/**
+ * Palanca en H de la Raiden 21: R y 7 posiciones por 3 rangos (bajas, medias y altas).
+ * Como en la Eaton 18, el rango se prepara antes y entra al pasar por neutral.
+ */
+class RangeShifter {
+    var x = .5f; private set
+    var y = .5f; private set
+    /** Rango elegido, de 0 a 2, y el que está engranado. */
+    var range = 0; private set
+    var engaged = 0; private set
+    val waiting get() = range != engaged
+
+    /** Casilla: 0 neutral, 1 R, y de 2 a 8 las siete marchas del rango. */
+    val slot get() = if (y == .5f) 0 else COLS.indexOf(nearest(x)) * 2 + (if (y < .5f) 1 else 2)
+    /** Marcha que pide la palanca: 0 neutral, 1 a 21 adelante, -1 RL y -2 RH. */
+    val target get() = when (val s = slot) { 0 -> 0; 1 -> if (engaged == 0) -1 else -2; else -> engaged * 7 + s - 1 }
+
+    fun changeRange(up: Boolean) { range = (range + if (up) 1 else -1).coerceIn(0, 2); if (slot == 0) engaged = range }
+
+    fun move(px: Float, py: Float) {
+        if (abs(py - .5f) < .1f) {
+            if (y == .5f) x = px.coerceIn(COLS.first(), COLS.last())
+            y = .5f; engaged = range
+            return
+        }
+        val n = nearest(x)
+        if (y == .5f && abs(n - x) > .08f) { x = px.coerceIn(COLS.first(), COLS.last()); return }
+        x = n
+        if ((y - .5f) * (py - .5f) < 0) engaged = range // un dedo rápido puede saltarse el centro
+        y = py.coerceIn(TOP, BOTTOM)
+    }
+    fun release() {
+        if (y == .5f) { x = .5f; engaged = range } else { x = nearest(x); y = if (y < .5f) TOP else BOTTOM }
+    }
+    private fun nearest(v: Float) = COLS.minByOrNull { abs(it - v) }!!
+
+    companion object { val COLS = listOf(.14f, .38f, .62f, .86f); const val TOP = .42f; const val BOTTOM = .58f }
+}
+
 /** Volante: suma giros del dedo y vuelve solo al centro. */
 class Wheel {
     var angle = 0f; private set

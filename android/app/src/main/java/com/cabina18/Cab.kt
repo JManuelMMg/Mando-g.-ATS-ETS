@@ -9,9 +9,11 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     /** La caja actual está en modo SECUENCIAL. */
     val sequential get() = choice.box in sequentialBoxes
     /** Se maneja subiendo y bajando: las cajas 1 y 6 siempre, las demás en SECUENCIAL. */
-    val stepped get() = sequential || choice.box.isSequence
+    val stepped get() = (sequential || choice.box.isSequence) && grid == null
     var shifter = Shifter(choice.box); private set
     private var sequence = newSequence()
+    /** Palanca en H de la Raiden 21 en modo PALANCA; null en las demás. */
+    var grid = newGrid(); private set
     private var selector = "N"
     val lever = PushLever()
     val wheel = Wheel()
@@ -34,6 +36,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
         else -> selector
     }
 
+    private fun newGrid() = if (choice.box == Box.SEQUENTIAL && choice.model!!.number == "21" && !sequential) RangeShifter() else null
     private fun newSequence() = (choice.model?.let { it.forward to it.reverse } ?: if (sequential) choice.box.steps else null)?.let { Sequence(it.first, it.second) }
 
     /** Por qué no se puede cambiar de caja o de modo ahora, o null si se puede. */
@@ -59,7 +62,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     }
 
     private fun reset() {
-        shifter = Shifter(choice.box); sequence = newSequence(); selector = "N"
+        shifter = Shifter(choice.box); sequence = newSequence(); grid = newGrid(); selector = "N"
         shifts.clear(); shiftPulse.clear(); pulses.clear()
         releaseAll()
     }
@@ -69,6 +72,17 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
         val s = sequence
         if (s == null) selector = "M" else if (!s.step(up)) return
         manual(up)
+    }
+    /**
+     * Lleva la caja a la marcha donde está la palanca en H. El juego cambia de una en una, así que
+     * manda los cambios que falten; si por neutral son menos, o hay que entrar en reversa, pasa por N.
+     */
+    fun followGrid() {
+        val s = sequence ?: return; val to = grid?.target ?: return
+        if (to == s.at) return
+        if (to == 0) { neutral(); return }
+        if (s.at != 0 && (s.at > 0 != to > 0 || kotlin.math.abs(to) + 1 < kotlin.math.abs(to - s.at))) neutral()
+        while (s.at != to) shift(to > s.at)
     }
     fun neutral() { sequence?.neutral(); selector = "N"; shifts.add(Btn.NEUTRAL) }
     /** Olvida lo pendiente y deja la app y el juego en neutral. */
@@ -93,7 +107,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     /** Suelta todo lo que depende de un dedo. La marcha, el rango y los interruptores se conservan. */
     fun releaseAll() {
         gas = 0f; brake = 0f; clutch = 0f
-        held.clear(); wheel.release(); shifter.release(); lever.release()
+        held.clear(); wheel.release(); shifter.release(); lever.release(); grid?.let { it.release(); followGrid() }
     }
 
     fun frame(ms: Int): ByteArray {

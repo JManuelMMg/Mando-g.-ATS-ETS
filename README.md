@@ -20,7 +20,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.3. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.4. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -42,7 +42,7 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 | Caja | Cómo se maneja | Ejemplos |
 |---|---|---|
-| **1. Secuencial** | Placa con todas las marchas, palanca de subir y bajar, N y marcha en grande | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
+| **1. Secuencial** | La Raiden 21, palanca en H con tres rangos. Las demás, placa con todas las marchas y palanca de subir y bajar | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
 | **2. Automática** | Selector R, N, D y botones + y − | Allison, DT12, I-Shift, mDRIVE, PACCAR TX-12, UltraShift, Opticruise |
 | **3. Eaton Fuller 10** | Palanca en H con rango | FRO-15210C, FRO-16210C |
 | **4. Eaton Fuller 13** | H con rango; el splitter solo sirve de 5 a 8 | RTLO-16913A, RTLO-18913A, RTLO-20913A |
@@ -55,7 +55,15 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 |---|---|
 | ![Raiden 21 en palanca](docs/capturas/caja-1-raiden-21-palanca.jpg) | ![Raiden 21 en secuencial](docs/capturas/caja-1-raiden-21-secuencial.jpg) |
 
-Las 21 marchas están a la vista en tres filas: **BAJAS** (L1 a L7), **MEDIAS** (L8 a L14) y **ALTAS** (L15 a L21). Tiene las casillas, la línea y el pomo de la Eaton 18. La marcha puesta se ilumina en ámbar, su fila se pone blanca y el número sale en grande arriba. Las demás Raiden usan la misma placa con sus marchas. Tocar una marcha de la placa no salta a ella: el juego cambia de una en una.
+En PALANCA se maneja con una **H como la de la Eaton 18**: R y siete posiciones, por tres rangos.
+
+- **Rango:** toca arriba a la derecha; la mitad de arriba sube y la de abajo baja. **BAJAS** (franja negra) es L1 a L7, **MEDIAS** (gris) L8 a L14 y **ALTAS** (blanca) L15 a L21.
+- **Como en la 18, el rango se prepara antes:** con una marcha puesta dice *ESPERA* y entra al pasar por neutral. De L7 a L8: sube a MEDIAS y lleva la palanca a la primera posición.
+- **Reversa:** RL en BAJAS; RH en MEDIAS o ALTAS.
+- **Neutral:** suelta la palanca en el centro. Dejar el dedo quieto ahí empareja la caja.
+- **Saltar marchas:** el juego cambia de una en una, así que la app manda sola los cambios que falten, uno cada 0,22 segundos. De una marcha a la siguiente es un solo cambio. En ATS la transmisión va en *Secuencial*, igual que en los dos modos.
+
+Las demás Raiden muestran sus marchas en filas, con palanca de subir y bajar. Ahí tocar una marcha de la placa no salta a ella.
 
 ### Las demás
 
@@ -75,7 +83,7 @@ El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar l
 
 | Caja | PALANCA | SECUENCIAL | Al cambiar de modo, en ATS |
 |---|---|---|---|
-| 1. Secuencial y 6. Otras | Placa con todas las marchas y palanca | Número y palanca más grandes | **Nada:** siempre va en *Secuencial* |
+| 1. Secuencial y 6. Otras | Raiden 21: palanca en H. Las demás: placa con todas las marchas y palanca | Número y palanca más grandes | **Nada:** siempre va en *Secuencial* |
 | 2. Automática | Selector R, N, D y botones + y − | Subir, bajar y N; muestra **M** | Pon *Secuencial*. Al volver, *Automática* |
 | 3, 4 y 5. Eaton 10, 13 y 18 | Palanca en H | Subir, bajar y N, con la placa en chico | Pon *Secuencial*. Al volver, *Palanca en H* con la distribución de esa caja |
 
@@ -88,7 +96,7 @@ Orden de las marchas en SECUENCIAL:
 
 ### Lo que conviene saber
 
-**Al subir y bajar, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
+**Al subir y bajar, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** (en la Raiden 21, el centro de la H) hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
 
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
@@ -101,7 +109,7 @@ La ventana de la PC dibuja la misma placa, con el modelo, el modo y la marcha de
 
 # Instalación
 
-> **¿Ya tenías la 1.0, la 1.1 o la 1.2?** Actualiza **juntos** el APK y el `.exe`. Con el programa de la 1.1 o la 1.0, la app 1.3 no funciona; con el de la 1.2 sí, pero dibuja la placa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
+> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`. Con el programa de la 1.1 o la 1.0, la app 1.4 no funciona; con el de la 1.2 o la 1.3 sí, pero dibuja la placa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.

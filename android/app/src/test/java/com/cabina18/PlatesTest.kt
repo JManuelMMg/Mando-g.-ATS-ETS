@@ -35,6 +35,12 @@ class PlatesTest {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
         File("build/shots/placas").mkdirs(); File("build/shots/placas/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    /** Lleva la palanca en H de la Raiden 21 a una casilla, de 1 a 8, como un dedo: columna, neutral y marcha. */
+    private fun gear(slot: Int) {
+        val x = 454f + (slot - 1) / 2 * 79; val from = v.let { CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(it) as Cab }.grid!!
+        touch(MotionEvent.ACTION_DOWN, 408 + from.x * 329, 101 + from.y * 242); touch(MotionEvent.ACTION_MOVE, 408 + from.x * 329, 222f)
+        touch(MotionEvent.ACTION_MOVE, x, 222f); touch(MotionEvent.ACTION_MOVE, x, if (slot % 2 == 1) 150f else 300f); touch(MotionEvent.ACTION_UP, x, if (slot % 2 == 1) 150f else 300f)
+    }
     private fun all() = Box.entries.flatMap { b -> if (b.isSequence) b.models.map { Choice(b, it) } else listOf(Choice(b)) }
     private fun name(c: Choice) = if (c.model == null) "${c.box.id}" else "${c.box.id}-${c.model!!.id.replace(' ', '-').lowercase()}"
 
@@ -43,11 +49,13 @@ class PlatesTest {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); show(c)
             if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(690f, 140f) } }
             else if (ch.box == Box.AUTOMATIC) tap(465f, 326f)
+            else if (c.grid != null) { tap(637f, 40f); gear(4); assertEquals("L10", c.gear) }
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
             shot(n); size(1280, 720); shot("angosto-$n")
         }
-        val c = Cab(Choice(Box.SEQUENTIAL)); show(c); shot("neutral"); tap(660f, 310f); shot("reversa")
+        val c = Cab(Choice(Box.SEQUENTIAL)); show(c); shot("neutral"); gear(1); shot("reversa")
+        show(c); tap(637f, 40f); shot("espera"); tap(637f, 40f); gear(8); assertEquals("L21", c.gear); shot("l21")
     }
 
     @Test fun `el interruptor cambia el modo de cada caja y se guarda`() {
@@ -62,25 +70,39 @@ class PlatesTest {
     }
     @Test fun `el modo no cambia con marcha o gas`() {
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c)
-        tap(690f, 140f); assertEquals("L1", c.gear); tap(650f, 366f); assertFalse(c.sequential); assertTrue("neutral" in v.notice && "modo" in v.notice)
-        tap(590f, 300f); c.gas = .2f; tap(650f, 366f); assertFalse(c.sequential); assertTrue("gas" in v.notice)
+        gear(2); assertEquals("L1", c.gear); tap(650f, 366f); assertFalse(c.sequential); assertTrue("neutral" in v.notice && "modo" in v.notice)
+        toNeutral(); assertEquals("N", c.gear); c.gas = .2f; tap(650f, 366f); assertFalse(c.sequential); assertTrue("gas" in v.notice)
         c.gas = 0f; tap(650f, 366f); assertTrue(c.sequential)
+    }
+    private fun toNeutral() { touch(MotionEvent.ACTION_DOWN, 454f, 250f); touch(MotionEvent.ACTION_MOVE, 454f, 222f); touch(MotionEvent.ACTION_UP, 454f, 222f) }
+    @Test fun `la Raiden 21 se maneja con la palanca en H`() {
+        val c = Cab(Choice(Box.SEQUENTIAL)); show(c)
+        val up = 31; val down = 32; val n = 2
+        for (s in 2..8) { gear(s); assertEquals("L${s - 1}", c.gear); assertEquals(listOf(up), presses(c)) }
+        // El rango se prepara con la marcha puesta y entra al pasar por neutral.
+        tap(637f, 40f); assertEquals("L7", c.gear); assertEquals(emptyList<Int>(), presses(c))
+        for (s in 2..8) { gear(s); assertEquals("L${s + 6}", c.gear); assertEquals(listOf(up), presses(c)) }
+        tap(637f, 40f); for (s in 2..8) { gear(s); assertEquals("L${s + 13}", c.gear); assertEquals(listOf(up), presses(c)) }
+        gear(7); assertEquals("L20", c.gear); assertEquals(listOf(down), presses(c))
+        gear(4); assertEquals("L17", c.gear); assertEquals("saltar manda los que faltan", listOf(down, down, down), presses(c))
+        repeat(3) { tap(637f, 80f) }; gear(1); assertEquals("RL", c.gear); assertEquals(listOf(n, down), presses(c))
+        tap(637f, 40f); gear(1); assertEquals("RH", c.gear); assertEquals(listOf(down), presses(c))
     }
     @Test fun `tocar una marcha de la placa no salta a ella`() {
         for (ch in all()) for (seq in listOf(false, true)) {
-            val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped || seq && ch.box.isSequence) continue
-            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 630 else 576) step 10) for (y in 45..(if (ch.box == Box.SEQUENTIAL) 262 else 290) step 15) tap(x.toFloat(), y.toFloat())
+            val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped && c.grid == null || seq && ch.box.isSequence) continue
+            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 630 else 576) step 10) for (y in (if (c.grid == null) 45 else 105)..(if (ch.box == Box.SEQUENTIAL) 262 else 290) step 15) tap(x.toFloat(), y.toFloat())
             assertEquals("N", c.gear); repeat(50) { assertEquals(0, java.nio.ByteBuffer.wrap(c.frame(16)).getInt(16)) }
         }
     }
     @Test fun `mantener N empareja en todas las de subir y bajar`() {
         for (ch in all()) for (seq in listOf(false, true)) {
-            val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped) continue
+            val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped && c.grid == null) continue
             show(c) // puesta en pantalla: sin eso Android no cuenta el tiempo del toque
             Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(v)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); size(1830, 824)
-            tap(690f, 140f); assertNotEquals("N", c.gear)
-            c.shift(true); val nx = if (ch.box == Box.SEQUENTIAL) 580f else 455f; val ny = if (ch.box == Box.SEQUENTIAL) 305f else 340f
+            if (c.grid != null) { gear(3); toNeutral(); assertEquals("N", c.gear) } else { tap(690f, 140f); assertNotEquals("N", c.gear); c.shift(true) }
+            val nx = if (ch.box == Box.SEQUENTIAL) 580f else 455f; val ny = if (c.grid != null) 222f else if (ch.box == Box.SEQUENTIAL) 305f else 340f
             touch(MotionEvent.ACTION_DOWN, nx, ny)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
             assertEquals(name(ch), "Caja emparejada en N", v.notice); touch(MotionEvent.ACTION_UP, nx, ny)

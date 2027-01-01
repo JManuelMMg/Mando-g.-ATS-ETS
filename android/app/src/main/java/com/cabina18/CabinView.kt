@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -119,6 +120,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         text(c, m?.number ?: if (cab.choice.box.isH) cab.choice.box.title.takeLast(2) else "R N D", 126f, 383f, 23f, AMBER)
         val box = cab.choice.box
         when {
+            cab.grid != null -> drawGrid(c, cab.grid!!)
             raiden -> if (cab.sequential) drawRaidenSimple(c) else drawRaiden(c)
             box.isSequence -> if (cab.sequential) drawSimple(c) else drawGears(c)
             cab.sequential -> if (box.isH) drawSteps(c) else drawManual(c)
@@ -308,6 +310,38 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     private fun plateNeutral(c: Canvas, l: Float, top: Float, r: Float, b: Float, size: Float, hint: String) {
         tile(c, l, top, r, b, "neutral" in busy || cab.gear == "N", true)
         text(c, "N", (l + r) / 2, (top + b) / 2 - 8, size, INK, plateFont); text(c, hint, (l + r) / 2, b - 12, 15f, INK)
+    }
+
+    /** Raiden 21 en PALANCA: placa en H como la de la Eaton 18, con tres marchas por casilla, una por rango. */
+    private fun drawGrid(c: Canvas, g: RangeShifter) {
+        val m = cab.choice.model!!
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        text(c, "RAIDEN", 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "21 VELOCIDADES", 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
+        text(c, if (g.waiting) "ESPERA" else "RANGE", 579f, 58f, 12f, if (g.waiting) AMBER else Color.WHITE, plateFont)
+        listOf("ALTAS", "MEDIAS", "BAJAS").forEachIndexed { i, s -> text(c, s, 637f, 34f + i * 24, 18f, if (g.range == 2 - i) AMBER else DIM) }
+        img(c, when (g.range) { 0 -> R.drawable.range_lo; 1 -> R.drawable.range_mid; else -> R.drawable.range_hi }, 672f, 19f, 56f, 78f)
+        box(c, 417f, 97f, 728f, 98f, 0f, 0xFF55575B.toInt())
+
+        for (x in GRIDX) box(c, x - 1.5f, GRID_TOP, x + 1.5f, GRID_BOTTOM, 0f, Color.WHITE)
+        box(c, GRIDX[0], GRID_Y - 1.5f, GRIDX[3], GRID_Y + 1.5f, 0f, Color.WHITE)
+        box(c, 463f, GRID_Y - 10, 519f, GRID_Y + 10, 0f, INK); text(c, "Neutral", 491f, GRID_Y, 14f, Color.WHITE, plateFont)
+
+        for (slot in 1..8) {
+            val x = GRIDX[(slot - 1) / 2]; val y = if (slot % 2 == 1) GRID_TOP else GRID_BOTTOM
+            dst.set(x - 36, y - 36, x + 36, y + 36); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
+            c.save(); c.clipPath(path)
+            // De arriba abajo: altas, medias y bajas. En la reversa, RH y RL.
+            val names = if (slot == 1) m.reverse.reversed() else (2 downTo 0).map { m.forward[it * 7 + slot - 2] }
+            val h = 72f / names.size
+            names.forEachIndexed { i, n ->
+                val on = n == cab.gear; val low = i == names.size - 1
+                box(c, x - 36, y - 36 + i * h, x + 36, y - 36 + (i + 1) * h, 0f, if (on) AMBER else if (low) INK else if (i == 0) Color.WHITE else SILVER)
+                text(c, n, x, y - 36 + (i + .5f) * h, 23f, if (low && !on) Color.WHITE else INK, plateFont)
+            }
+            c.restore(); frame(c, x - 36, y - 36, x + 36, y + 36, 12f, 2f, Color.WHITE)
+        }
+        knob(c, GX + g.x * GW, GRID_T + g.y * GRID_H, 27f, cab.gear, 18f)
+        modeBar(c)
     }
 
     /** Raiden: cada grupo en una fila, con las casillas, la línea y el pomo de la Eaton 18. */
@@ -634,7 +668,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val simple = cab.sequential && cab.choice.box.isSequence
         val cy = if (raiden) 182f else if (simple) 206f else 256f; val travel = if (raiden) 58f else if (simple) 74f else 40f
         return when {
-            raiden && y >= 342 -> if ((x >= 572) != cab.sequential) tap(::toggleMode) else null
+            raiden && y >= 345 -> grabMode(x)
             if (raiden && !simple) x >= 654 else if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
                 val mv = { _: Float, py: Float ->
                     val d = cab.lever.move((py - cy) / travel)
@@ -645,6 +679,23 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             if (raiden) (if (simple) y >= 187 else y >= 267 && x >= 536) else if (simple) y >= 203 else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
                 own("neutral") { tick(); cab.neutral(); postDelayed(resync, 600); Grip(up = { removeCallbacks(resync) }) }
             else -> null
+        }
+    }
+    private fun grabMode(x: Float): Grip? = if ((x >= 572) != cab.sequential) tap(::toggleMode) else null
+    /** La H de la Raiden 21. Dejar el dedo quieto en neutral empareja, como mantener N. */
+    private fun grabGrid(g: RangeShifter, x: Float, y: Float): Grip? = when {
+        y >= 345 -> grabMode(x)
+        y < 98 -> if (x >= 560) tap { g.changeRange(y < 58) } else null
+        else -> own("lever") {
+            if (g.slot == 0 && abs(y - GRID_Y) < GRID_H * .1f) postDelayed(resync, 600)
+            val mv = { px: Float, py: Float ->
+                val before = g.slot
+                g.move((px - GX) / GW, (py - GRID_T) / GRID_H)
+                if (abs(py - GRID_Y) >= GRID_H * .1f) removeCallbacks(resync)
+                if (g.slot != before) { tick(); if (g.slot != 0) cab.followGrid() }
+            }
+            // Cruzar neutral no manda nada; soltar la palanca ahí, sí.
+            mv(x, y); Grip(mv) { removeCallbacks(resync); g.release(); cab.followGrid() }
         }
     }
     private fun grabSelector(x: Float, y: Float): Grip? =
@@ -666,6 +717,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         x >= 748 -> pedal("brake", false, y) { cab.brake = it }
         x < 165 && y > 345 -> tap(::openBoxes)
         !raiden && x in 317f..400f && y > 345 -> tap(::toggleMode)
+        x >= 400 && cab.grid != null -> grabGrid(cab.grid!!, x, y)
         x >= 400 && cab.stepped -> grabStepped(x, y)
         x >= 400 && !cab.choice.box.isH -> grabSelector(x, y)
         x >= 400 && y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }
@@ -713,6 +765,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         private const val GX = 408f; private const val GT = 109f; private const val GW = 329f; private const val GH = 285f; private const val GY = GT + GH / 2
         private val COLX = Shifter.COLS.map { GX + it * GW }
         private const val CELL_TOP = GT + .125f * GH; private const val CELL_BOTTOM = GT + .875f * GH
+        private val GRIDX = RangeShifter.COLS.map { GX + it * GW }; private const val SILVER = 0xFFB4B7BC.toInt()
+        private const val GRID_T = 101f; private const val GRID_H = 242f; private const val GRID_Y = 222f; private const val GRID_TOP = 138f; private const val GRID_BOTTOM = 306f
         private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f)
         private const val CHROME = 0xFF8B8E93.toInt()
         private const val BACK = 0xFF1A0D08.toInt(); private const val INK = 0xFF0B0B0C.toInt(); private const val CREAM = 0xFFF6EFE4.toInt()
