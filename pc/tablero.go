@@ -37,7 +37,7 @@ func (s *scene) dash(v Look) {
 		s.tinted("ic_limpia.png", 101, 21, 38, 38, pick(v.wipers() > 0, amber, cream))
 		s.text("LIMPIAPARABRISAS", 120, 76, 20, cream, s.narrow, center)
 		s.state(v, 120, 113, 34, v.wipers(), v.missing(33), center)
-		s.slide(20, 200, 160, v.wipers(), 4, v.missing(33))
+		s.slide(26, 188, 160, v.wipers(), 4, v.missing(33))
 		s.beam(v)
 		s.strobes(v, 714, 7, 189, 344)
 		s.rocker(v, control{38, "BAJAR\nUN NIVEL", "rm", tap}, 20, 241, 98, 102)
@@ -135,32 +135,41 @@ func (v Look) stays(first, n int) int {
 	return 0
 }
 
-// slide es un deslizador de 0 a n, con los números debajo; y es el centro del carril.
+// slide es un interruptor deslizante de 0 a n, como los de metal: placa, ranura y botón negro
+// con estrías. Los números van debajo; y es el centro.
 func (s *scene) slide(l, w, y float64, at, n int, off bool) {
 	cell := w / float64(n+1)
-	x, from, to := l+(float64(at)+.5)*cell, l+cell/2, l+w-cell/2
-	s.box(from-7, y-5, to+7, y+5, 5, 0xFF000000)
-	s.frame(from-7, y-5, to+7, y+5, 5, 1.2, chrome)
+	from, to, k := l+cell/2, l+w-cell/2, min(17, cell*.58)
+	x := from + float64(at)*cell
+	a, b := max(from-k-6, l-3), min(to+k+6, l+w+3)
+	s.box(a, y-13, b, y+20, 4, 0xA0000000)
+	s.fade(a, y-17, b, y+17, 4, pick(off, 0xFF66686A, 0xFFE2E2DE), pick(off, 0xFF46484A, 0xFF9A9C9C))
+	for i := range 5 {
+		s.box(a+3, y-14+float64(i)*7, b-3, y-13.4+float64(i)*7, 0, 0x30FFFFFF)
+	}
+	s.box(from-k-1, y-11, to+k+1, y+11, 2, 0xFF0B0B0C)
 	if !off && at > 0 {
-		s.box(from-5, y-3, x, y+3, 3, amber)
+		s.box(from-k+2, y-2, x, y+2, 2, amber)
+	}
+	s.box(x-k-1, y-11, x+k+3, y+17, 3, 0x80000000)
+	s.fade(x-k, y-15, x+k, y+14, 3, 0xFF4B4C50, 0xFF17181A)
+	s.frame(x-k, y-15, x+k, y+14, 3, 1, 0xFF09090A)
+	rib := k * 2 / 5
+	for i := range 5 {
+		m := x - k + rib*float64(i)
+		s.box(m+rib*.18, y-13, m+rib*.5, y+11, 0, pick(off, grey, 0xFF85878C))
+		s.box(m+rib*.5, y-13, m+rib*.86, y+11, 0, 0xFF050506)
 	}
 	for i := range n + 1 {
-		m, on, name := from+float64(i)*cell, i == at && !off, fmt.Sprint(i)
+		on, name, size := i == at && !off, fmt.Sprint(i), 18.
 		if i == 0 && cell > 34 {
 			name = "OFF"
 		}
-		s.box(m-1, y+9, m+1, y+15, 1, pick(on, amber, chrome))
-		size := 18.
 		if on {
 			size = 21
 		}
-		s.text(name, m, y+27, min(size, cell*.95), pick(off, grey, pick(on, amber, cream)), s.narrow, center)
+		s.text(name, from+float64(i)*cell, y+28, min(size, cell*.95), pick(off, grey, pick(on, amber, cream)), s.narrow, center)
 	}
-	k := min(13, cell*.55)
-	s.box(x-k, y-13, x+k, y+18, 6, 0xA0000000)
-	s.box(x-k, y-16, x+k, y+15, 6, pick(off, grey, 0xFFD5D7D9))
-	s.box(x-k+2, y-14, x+k-2, y+13, 5, 0xFF3A3B3F)
-	s.box(x-1.5, y-10, x+1.5, y+9, 1.5, pick(off, grey, amber))
 }
 
 // state escribe APAGADO o el nivel. Una app vieja no manda en cuál está.
@@ -252,13 +261,13 @@ func (s *scene) retarderPanel(v Look) {
 	if n := int(v.MaxRet); n > 0 {
 		s.state(v, 120, 61, 34, int(v.Retarder), false, center)
 		s.text(fmt.Sprint("DE ", n), 120, 89, 15, dim, s.narrow, center)
-		s.slide(20, 200, 124, int(v.Retarder), n, v.missing(45))
+		s.slide(26, 188, 124, int(v.Retarder), n, v.missing(45))
 	} else if v.Full {
 		s.text("La caja elegida no", 120, 75, 20, cream, s.narrow, center)
 		s.text("lleva retardador.", 120, 102, 20, cream, s.narrow, center)
 	}
 	s.head(v, "FRENO DE MOTOR", 24, 216, 269, int(v.EngineBrake), false)
-	s.slide(20, 200, 302, int(v.EngineBrake), 3, false)
+	s.slide(26, 188, 302, int(v.EngineBrake), 3, false)
 }
 
 func (s *scene) mainPage(v Look) {
@@ -267,10 +276,10 @@ func (s *scene) mainPage(v Look) {
 	s.metal(488.8, 7, 680, 117)
 	s.metal(488.8, 124, 680, 234)
 	s.head(v, "LIMPIAPARABRISAS", 499, 670, 30, v.wipers(), v.missing(33))
-	s.slide(492.4, 184, 68, v.wipers(), 4, v.missing(33))
+	s.slide(499.4, 170, 68, v.wipers(), 4, v.missing(33))
 	if v.MaxRet > 0 {
 		s.head(v, "RETARDADOR", 499, 670, 147, int(v.Retarder), false)
-		s.slide(492.4, 184, 185, int(v.Retarder), int(v.MaxRet), v.missing(45))
+		s.slide(499.4, 170, 185, int(v.Retarder), int(v.MaxRet), v.missing(45))
 	} else {
 		s.text("RETARDADOR", 584.4, 161, 16, cream, s.narrow, center)
 		if v.Full {

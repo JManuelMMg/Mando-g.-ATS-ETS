@@ -21,7 +21,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.7. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.7.1. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -188,7 +188,7 @@ Las pestañas de abajo cambian de página; también puedes deslizar el dedo.
 | ![Frenos y ejes](docs/capturas/pagina-3-frenos-y-ejes.jpg) | ![Cabina](docs/capturas/pagina-4-cabina.jpg) |
 | ![Cámaras y radio](docs/capturas/pagina-5-camaras-y-radio.jpg) | ![Juego](docs/capturas/pagina-6-juego.jpg) |
 
-- **Deslizadores:** limpiaparabrisas, retardador y freno de motor. Arriba dicen el estado: APAGADO, NIVEL 1, NIVEL 2… Desliza o toca un número; se manda al soltar el dedo. Sobre ellos, mover el dedo no cambia de página.
+- **Interruptores deslizantes,** de metal con botón negro: limpiaparabrisas, retardador y freno de motor. Arriba dicen el estado: APAGADO, NIVEL 1, NIVEL 2… Desliza o toca un número; se manda al soltar el dedo. Sobre ellos, mover el dedo no cambia de página.
 - **Perilla de luces,** en *LUCES Y CLIMA*: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Gírala, toca un estado o toca el centro para pasar al siguiente. Usa los botones 42, 43, 44 y 17; asígnalos en ATS. En *PRINCIPAL*, LUCES es una perilla chica que avanza un estado por toque con el botón 16, como la tecla de luces del juego.
 - **Limpiaparabrisas:** apagado y cuatro niveles. Algunos camiones pueden tener menos niveles.
 - **Luces de los botones:** el juego no avisa el estado: la luz de cada botón es lo último que se tocó en la app.

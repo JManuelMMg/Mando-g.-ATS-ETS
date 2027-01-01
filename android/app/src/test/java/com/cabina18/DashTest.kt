@@ -83,7 +83,7 @@ class DashTest {
         down(x(from), y); move((x(from) + x(to)) / 2, y); move(x(to), y + 20); mid(); up(x(to), y + 20)
     }
     @Test fun `el limpiaparabrisas se desliza o se toca`() {
-        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 492.4f, 184f, 68f), listOf(Page.LIGHTS, 20f, 200f, 160f))) for (n in listOf(3, 1, 4, 0, 2)) {
+        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 499.4f, 170f, 68f), listOf(Page.LIGHTS, 26f, 188f, 160f))) for (n in listOf(3, 1, 4, 0, 2)) {
             cab.page = page as Page; l as Float; w as Float; y as Float
             tap(l + (n + .5f) * w / 5, y); assertEquals(n, cab.wipers); assertEquals(listOf(33 + n), presses()); assertTrue(cab.lit(33 + n))
             slide(l, w, y, 4, n, 4 - n) { assertEquals("se manda al soltar", n, cab.wipers); assertEquals(emptyList<Int>(), presses()) }
@@ -92,7 +92,7 @@ class DashTest {
         cab.page = Page.LIGHTS; cab.setWipers(2); presses(); tap(70f, 290f); assertEquals(1, cab.wipers); repeat(2) { tap(70f, 290f) }; assertEquals(0, cab.wipers); repeat(5) { tap(172f, 290f) }; assertEquals(0, cab.wipers)
     }
     @Test fun `el freno de motor se desliza`() {
-        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 700f, 194f, 215f), listOf(Page.BRAKES, 20f, 200f, 302f))) {
+        for ((page, l, w, y) in listOf(listOf(Page.MAIN, 700f, 194f, 215f), listOf(Page.BRAKES, 26f, 188f, 302f))) {
             cab.page = page as Page; l as Float; w as Float; y as Float
             slide(l, w, y, 3, 0, 3); assertEquals(3, cab.jake); assertEquals(listOf(26, 26, 26), presses())
             slide(l, w, y, 3, 3, 1); assertEquals(1, cab.jake); assertEquals(listOf(27, 27), presses()); tap(l + w / 8, y); assertEquals(0, cab.jake); assertEquals(listOf(27), presses()); assertEquals(page, cab.page)

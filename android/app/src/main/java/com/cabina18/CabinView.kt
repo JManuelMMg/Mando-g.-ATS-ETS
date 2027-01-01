@@ -163,19 +163,24 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     /** Niveles donde están ahora los dedos; se mandan al soltar. */
     internal val sliding = HashMap<String, Int>()
 
-    /** Deslizador de 0 a [n], con los números debajo. [y] es el centro del carril. */
+    /** Interruptor deslizante de 0 a [n], como los de metal: placa, ranura y botón negro con estrías. Los números van debajo. [y] es el centro. */
     internal fun slide(c: Canvas, name: String, l: Float, w: Float, y: Float, level: Int, n: Int, off: Boolean) {
-        val at = sliding[name] ?: level; val cell = w / (n + 1); val x = l + (at + .5f) * cell; val from = l + cell / 2; val to = l + w - cell / 2
-        box(c, from - 7, y - 5, to + 7, y + 5, 5f, Color.BLACK); frame(c, from - 7, y - 5, to + 7, y + 5, 5f, 1.2f, CHROME)
-        if (!off && at > 0) box(c, from - 5, y - 3, x, y + 3, 3f, AMBER)
-        for (i in 0..n) {
-            val m = from + i * cell; val on = i == at && !off
-            box(c, m - 1, y + 9, m + 1, y + 15, 1f, if (on) AMBER else CHROME)
-            text(c, if (i == 0 && cell > 34) "OFF" else "$i", m, y + 27, minOf(if (on) 21f else 18f, cell * .95f), if (off) Dash.OFF else if (on) AMBER else CREAM)
-        }
-        val k = minOf(13f, cell * .55f)
-        box(c, x - k, y - 13, x + k, y + 18, 6f, 0xA0000000.toInt()); box(c, x - k, y - 16, x + k, y + 15, 6f, if (off) Dash.OFF else 0xFFD5D7D9.toInt())
-        box(c, x - k + 2, y - 14, x + k - 2, y + 13, 5f, 0xFF3A3B3F.toInt()); box(c, x - 1.5f, y - 10, x + 1.5f, y + 9, 1.5f, if (off) Dash.OFF else AMBER)
+        val at = sliding[name] ?: level; val cell = w / (n + 1); val from = l + cell / 2; val to = l + w - cell / 2; val k = minOf(17f, cell * .58f); val x = from + at * cell
+        val a = maxOf(from - k - 6, l - 3); val b = minOf(to + k + 6, l + w + 3)
+        box(c, a, y - 13, b, y + 20, 4f, 0xA0000000.toInt())
+        fade(c, a, y - 17, b, y + 17, 4f, if (off) 0xFF66686A.toInt() else 0xFFE2E2DE.toInt(), if (off) 0xFF46484A.toInt() else 0xFF9A9C9C.toInt())
+        for (i in 0..4) box(c, a + 3, y - 14 + i * 7, b - 3, y - 13.4f + i * 7, 0f, 0x30FFFFFF)
+        box(c, from - k - 1, y - 11, to + k + 1, y + 11, 2f, 0xFF0B0B0C.toInt())
+        if (!off && at > 0) box(c, from - k + 2, y - 2, x, y + 2, 2f, AMBER)
+        // Botón: cuerpo, luz arriba y estrías.
+        box(c, x - k - 1, y - 11, x + k + 3, y + 17, 3f, 0x80000000.toInt())
+        fade(c, x - k, y - 15, x + k, y + 14, 3f, 0xFF4B4C50.toInt(), 0xFF17181A.toInt()); frame(c, x - k, y - 15, x + k, y + 14, 3f, 1f, 0xFF09090A.toInt())
+        val rib = k * 2 / 5
+        for (i in 0..4) { val m = x - k + rib * i; box(c, m + rib * .18f, y - 13, m + rib * .5f, y + 11, 0f, if (off) 0xFF55565A.toInt() else 0xFF85878C.toInt()); box(c, m + rib * .5f, y - 13, m + rib * .86f, y + 11, 0f, 0xFF050506.toInt()) }
+        for (i in 0..n) { val on = i == at && !off; text(c, if (i == 0 && cell > 34) "OFF" else "$i", from + i * cell, y + 28, minOf(if (on) 21f else 18f, cell * .95f), if (off) Dash.OFF else if (on) AMBER else CREAM) }
+    }
+    private fun fade(c: Canvas, l: Float, t: Float, r: Float, b: Float, rad: Float, top: Int, bottom: Int) {
+        p.style = Paint.Style.FILL; p.color = Color.BLACK; p.shader = LinearGradient(0f, t, 0f, b, top, bottom, Shader.TileMode.CLAMP); c.drawRoundRect(l, t, r, b, rad, rad, p); p.shader = null
     }
     /** El dedo lleva el deslizador a un nivel y lo manda al soltarlo; tocar un número hace lo mismo. [button] dice cuál usa cada nivel. */
     internal fun grabSlide(name: String, l: Float, w: Float, n: Int, x0: Float, button: (Int) -> Int, set: (Int) -> Unit): Grip? {

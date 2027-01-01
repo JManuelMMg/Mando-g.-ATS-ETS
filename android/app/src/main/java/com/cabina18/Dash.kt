@@ -29,7 +29,7 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
             if (cab.page == Page.BRAKES) retarder(c)
             if (cab.page == Page.LIGHTS) { panel(c, 12f, 7f, 228f, 351f); panel(c, 236f, 7f, 496f, 351f)
                 v.icon(c, R.drawable.ic_limpia, 120f, 40f, 38f, if (cab.wipers > 0) AMBER else CREAM); v.text(c, "LIMPIAPARABRISAS", 120f, 76f, 20f, CREAM)
-                state(c, 120f, 113f, 34f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, WIDE, 200f, 160f)
+                state(c, 120f, 113f, 34f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, WIDE, 188f, 160f)
                 beam(c); strobes(c, 714f, 7f, 189f, 344f) }
         }
         each { k, x, y, w, h -> if (k.button == Page.STROBE) strobes(c, x, y, w, h) else if (k.button == Btn.LIGHTS) lights(c, k, x, y, w, h) else rocker(c, k, x, y, w, h) }
@@ -124,16 +124,16 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         v.key(c, 22f, 178f, 94f, "", cab.lit(Btn.RET_DOWN), 48f); v.key(c, 124f, 178f, 94f, "", Btn.RET_UP in cab.held, 48f)
         v.text(c, "−", 69f, 202f, 40f, CREAM); v.text(c, "+", 171f, 202f, 40f, CREAM)
         if (cab.maxRetarder == 0) listOf("La caja elegida no", "lleva retardador.", "Si tu camión sí lo trae,", "− y + mueven su nivel.").forEachIndexed { i, s -> v.text(c, s, 120f, 62f + i * 27, 20f, if (i < 2) CREAM else DIM) }
-        else { state(c, 120f, 61f, 34f, level("retardador", cab.retarder)); v.text(c, "DE ${cab.maxRetarder}", 120f, 89f, 15f, DIM); retarderSlide(c, WIDE, 200f, 124f) }
-        head(c, "FRENO DE MOTOR", 24f, 216f, 269f, level("motor", cab.jake)); jake(c, WIDE, 200f, 302f)
+        else { state(c, 120f, 61f, 34f, level("retardador", cab.retarder)); v.text(c, "DE ${cab.maxRetarder}", 120f, 89f, 15f, DIM); retarderSlide(c, WIDE, 188f, 124f) }
+        head(c, "FRENO DE MOTOR", 24f, 216f, 269f, level("motor", cab.jake)); jake(c, WIDE, 188f, 302f)
     }
 
     private fun main(c: Canvas) {
         valve(c, 3f, "FRENO DE PARQUEO", Btn.PARK, R.drawable.park, v.vivid)
         valve(c, 179f, "AIRE DEL REMOLQUE", Btn.TRAILER, R.drawable.trail, v.pic)
         panel(c, 488.8f, 7f, 680f, 117f); panel(c, 488.8f, 124f, 680f, 234f)
-        head(c, "LIMPIAPARABRISAS", 499f, 670f, 30f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, MID, 184f, 68f)
-        if (cab.maxRetarder > 0) { head(c, "RETARDADOR", 499f, 670f, 147f, level("retardador", cab.retarder)); retarderSlide(c, MID, 184f, 185f) }
+        head(c, "LIMPIAPARABRISAS", 499f, 670f, 30f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, MID, 170f, 68f)
+        if (cab.maxRetarder > 0) { head(c, "RETARDADOR", 499f, 670f, 147f, level("retardador", cab.retarder)); retarderSlide(c, MID, 170f, 185f) }
         else { v.text(c, "RETARDADOR", 584.4f, 161f, 16f, CREAM); v.text(c, "LA CAJA NO LLEVA", 584.4f, 190f, 18f, DIM) }
         val run = Btn.ENGINE in cab.on
         v.shadow(c, 762f, 90f, 68f); v.img(c, if (run) R.drawable.motor_on else R.drawable.motor_off, 704f, 27f, 116f, 116f)
@@ -166,9 +166,9 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         fun jake(l: Float, w: Float) = { v.grabSlide("motor", l, w, 3, x, { Btn.JAKE_UP }, cab::setJake) }
         fun retarder(l: Float, w: Float): (() -> Grip?)? = if (cab.maxRetarder > 0) ({ v.grabRetarder(l, w, x) }) else null
         return when (cab.page) {
-            Page.MAIN -> if (x in 487f..683f) (if (y < 120) wipers(MID, 184f) else if (y < 237) retarder(MID, 184f) else null) else if (x > 690 && y in 168f..262f) jake(700f, 194f) else null
-            Page.LIGHTS -> if (x < 232 && y in 92f..236f) wipers(WIDE, 200f) else if (x in 236f..498f) ({ beam(x, y) }) else null
-            Page.BRAKES -> if (x >= 232) null else if (y > 241) jake(WIDE, 200f) else if (y in 92f..173f) retarder(WIDE, 200f) else null
+            Page.MAIN -> if (x in 487f..683f) (if (y < 120) wipers(MID, 170f) else if (y < 237) retarder(MID, 170f) else null) else if (x > 690 && y in 168f..262f) jake(700f, 194f) else null
+            Page.LIGHTS -> if (x < 232 && y in 92f..236f) wipers(WIDE, 188f) else if (x in 236f..498f) ({ beam(x, y) }) else null
+            Page.BRAKES -> if (x >= 232) null else if (y > 241) jake(WIDE, 188f) else if (y in 92f..173f) retarder(WIDE, 188f) else null
             else -> null
         }
     }
@@ -224,7 +224,7 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
     }
     companion object {
         private const val TAB = 129.5f
-        private const val MID = 492.4f; private const val WIDE = 20f
+        private const val MID = 499.4f; private const val WIDE = 26f
         private const val BX = 366f; private const val BY = 182f
         private val BEAM = floatArrayOf(-100f, -33f, 33f, 100f)
         private val BEAMS = listOf("OFF", "POSICIÓN", "BAJAS", "ALTAS")
