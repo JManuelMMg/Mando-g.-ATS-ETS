@@ -58,7 +58,12 @@ class PlatesTest {
             else if (c.grid != null) { tap(637f, 40f); gear(4); assertNotEquals("N", c.gear) }
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
-            shot(n); size(1280, 720); shot("angosto-$n")
+            c.setRetarder((c.maxRetarder + 1) / 2); shot(n); size(1280, 720); shot("angosto-$n")
+        }
+        // Las H también pueden llevar retardador, según la versión.
+        for (b in listOf(Box.EATON10, Box.EATON13, Box.EATON18)) for (seq in listOf(false, true)) {
+            val n = Choice(b).retarders.max(); val c = Cab(Choice(b), if (seq) setOf(b) else emptySet(), mapOf(Choice(b).save() to n)); show(c); c.setRetarder(2)
+            shot("${b.id}-ret-$seq"); size(1280, 720); shot("angosto-${b.id}-ret-$seq")
         }
         val c = Cab(Choice(Box.SEQUENTIAL)); show(c); shot("neutral"); gear(1); shot("reversa")
         show(c); tap(637f, 40f); shot("espera"); tap(637f, 40f); gear(8); assertEquals("L21", c.gear); shot("l21")

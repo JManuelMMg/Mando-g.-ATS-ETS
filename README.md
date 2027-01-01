@@ -4,7 +4,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 
 ![Cabina con volante, palanca y pedales](docs/capturas/cabina.jpg)
 
-![Tablero con válvulas de aire e interruptores](docs/capturas/tablero.jpg)
+![Página principal del tablero](docs/capturas/pagina-1-principal.jpg)
 
 ![Ventana del programa de la PC](docs/capturas/pc.png)
 
@@ -14,13 +14,14 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
 - **Seis cajas de velocidades:** cada una con su placa y con modo PALANCA o SECUENCIAL. Ver [Las seis cajas](#las-seis-cajas).
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
-- **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
+- **Tablero en seis páginas:** motor, luces, limpiaparabrisas por niveles, estrobos, frenos, ejes, cabina, cámaras, radio y más. Ver [Tablero](#tablero).
+- **Retardador por niveles,** en la placa de la caja y en el tablero. Ver [Retardador](#retardador).
 - **Ventana en la PC:** se ve igual que el teléfono y muestra en vivo lo que mueves. Es solo para ver; todo se maneja desde el teléfono.
 - **Conexiones:** el encabezado dice qué teléfono maneja y por dónde. En *Conexiones* ves los teléfonos con la app abierta, eliges uno, lo desconectas o buscas de nuevo.
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.5. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las cajas, las placas y el modo secuencial solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.6. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo de la 1.6 (botones 33 a 104, páginas del tablero, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -42,12 +43,12 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 | Caja | Cómo se maneja | Ejemplos |
 |---|---|---|
-| **1. Secuencial** | Palanca en H, con uno, dos o tres rangos según el modelo | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
-| **2. Automática** | Selector R, N, D y botones + y − | Allison, DT12, I-Shift, mDRIVE, PACCAR TX-12, UltraShift, Opticruise |
+| **1. Secuencial** | Palanca en H, con uno, dos o tres rangos según el modelo | Raiden de 5, 6, 10, 12, 13, 15, 18, 21, 22 y 18 + RET |
+| **2. Automática** | Selector R, N, D y botones + y −. Puedes elegir el modelo para ver sus marchas | 34 modelos: Allison, Caterpillar, Eaton UltraShift y Endurant, PACCAR, Detroit, Mack, Volvo, Scania y Raiden |
 | **3. Eaton Fuller 10** | Palanca en H con rango | FRO-15210C, FRO-16210C |
 | **4. Eaton Fuller 13** | H con rango; el splitter solo sirve de 5 a 8 | RTLO-16913A, RTLO-18913A, RTLO-20913A |
 | **5. Eaton Fuller 18** | H con rango y splitter | RTLO-18918B, RTLO-20918B, RTLO-22918B |
-| **6. Otras** | Placa con todas las marchas, palanca de subir y bajar, N y marcha en grande | Eaton 9, 11 y 15; Maxitorque 5, 6, 10 y 12 |
+| **6. Otras** | Eaton y Fuller: palanca en H. Maxitorque y Mack: placa con todas las marchas y palanca de subir y bajar | Eaton 8LL, 9, 11 y 15; Fuller RT 18; Maxitorque 5, 6, 10 y 12; Mack T-306, T-309, T-310, T-313 y T-318 |
 
 ### Raiden 21
 
@@ -55,9 +56,9 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 |---|---|
 | ![Raiden 21 en palanca](docs/capturas/caja-1-raiden-21-palanca.jpg) | ![Raiden 21 en secuencial](docs/capturas/caja-1-raiden-21-secuencial.jpg) |
 
-### Palanca en H de las Raiden
+### Palanca en H de las Raiden y las Eaton de Otras
 
-En PALANCA, todas las Raiden se manejan con una **H como la de la Eaton 18**. Cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS.
+En PALANCA, todas las Raiden y las Eaton 8LL, 9, 11 y 15 y Fuller RT 18 se manejan con una **H como la de la Eaton 18**. Cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la Eaton 11 y la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
 
 ![Las demás Raiden en palanca](docs/capturas/raiden-h.jpg)
 
@@ -72,6 +73,19 @@ En PALANCA, todas las Raiden se manejan con una **H como la de la Eaton 18**. Ca
 | 18 | 6 + 6 + 6 | R |
 | 21 | 7 + 7 + 7 | RL en BAJAS, RH en MEDIAS o ALTAS |
 | 22 | 8 + 7 + 7 | R |
+| 18 + RET (20 marchas) | 7 + 7 + 6 | R |
+
+![Las Eaton de Otras en palanca](docs/capturas/eaton-h.jpg)
+
+| Otras | Marchas por rango | Reversas, de la más lenta a la más rápida |
+|---|---|---|
+| Eaton 9 | L a 4 · 5 a 8 | RL, RH |
+| Eaton 11 | LL1, L, LL2 · 1 a 4 · 5 a 8 | R1, R2, R3 |
+| Eaton 15 | DR1, DR2, DR3, 1, DR4 · 2, DR5, 3, 4, 5 · 6 a 10 | RDR, RL, RH |
+| Eaton 8LL | LL, L · 1 a 4 · 5 a 8 | R1, R2, R3 |
+| Fuller RT 18 | L1 a L6 · L7 a L12 · L13 a L18 | R1, R2 |
+
+La reversa que entra depende del rango: con el más bajo, la más lenta.
 
 Este reparto es de la app, para manejarlas cómodo; el juego solo recibe subir, bajar y neutral.
 
@@ -89,17 +103,27 @@ Este reparto es de la app, para manejarlas cómodo; el juego solo recibe subir, 
 | ![Eaton 10](docs/capturas/caja-3-eaton-10-palanca.jpg) | ![Eaton 10 en secuencial](docs/capturas/caja-3-eaton-10-secuencial.jpg) |
 | ![Eaton 13](docs/capturas/caja-4-eaton-13-palanca.jpg) | ![Eaton 13 en secuencial](docs/capturas/caja-4-eaton-13-secuencial.jpg) |
 | ![Eaton 18](docs/capturas/caja-5-eaton-18-palanca.jpg) | ![Eaton 18 en secuencial](docs/capturas/caja-5-eaton-18-secuencial.jpg) |
-| ![Eaton 15](docs/capturas/caja-6-eaton-15-palanca.jpg) | ![Maxitorque 12](docs/capturas/caja-6-maxitorque-12-palanca.jpg) |
+| ![Mack T-318](docs/capturas/caja-6-mack-t-318-palanca.jpg) | ![Maxitorque 12](docs/capturas/caja-6-maxitorque-12-palanca.jpg) |
 
 La última fila son dos de la caja **6. Otras**, las dos en PALANCA.
 
+### Automáticas con su propia placa
+
+Al elegir AUTOMÁTICA sale la lista de modelos. Cada placa enseña sus marchas y sus reversas. Solo se ilumina R, N, D o M: el juego no le dice a la app qué número lleva puesto. La reversa se ilumina únicamente si la caja tiene una sola. Con **SIN MODELO** queda el selector grande de antes.
+
+![Lista de automáticas](docs/capturas/selector-automaticas.jpg)
+
+![Placas de automáticas](docs/capturas/automaticas.jpg)
+
+Las reversas pueden cambiar con la versión de la caja: el UltraShift 10 VCS trae 3; el mDRIVE HD 13 trae 3 en la TMD13AFO y 4 en la TMD13AFD.
+
 ### Modo PALANCA o SECUENCIAL
 
-El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar la caja. En las Raiden está dentro de la placa: **PALANCA | SECUENCIAL**. Cada caja recuerda el suyo; de fábrica todas vienen en PALANCA. Para cambiarlo hay que estar en neutral y sin gas.
+El botón **MODO**, abajo a la derecha del volante, cambia la forma de manejar la caja. En las Raiden y las Eaton de Otras está dentro de la placa: **PALANCA | SECUENCIAL**. Cada caja recuerda el suyo; de fábrica todas vienen en PALANCA. Para cambiarlo hay que estar en neutral y sin gas.
 
 | Caja | PALANCA | SECUENCIAL | Al cambiar de modo, en ATS |
 |---|---|---|---|
-| 1. Secuencial y 6. Otras | Raiden: palanca en H. Otras: placa con todas las marchas y palanca | Número y palanca más grandes | **Nada:** siempre va en *Secuencial* |
+| 1. Secuencial y 6. Otras | Palanca en H; en Maxitorque y Mack, placa con todas las marchas y palanca | Número y palanca más grandes | **Nada:** siempre va en *Secuencial* |
 | 2. Automática | Selector R, N, D y botones + y − | Subir, bajar y N; muestra **M** | Pon *Secuencial*. Al volver, *Automática* |
 | 3, 4 y 5. Eaton 10, 13 y 18 | Palanca en H | Subir, bajar y N, con la placa en chico | Pon *Secuencial*. Al volver, *Palanca en H* con la distribución de esa caja |
 
@@ -112,20 +136,65 @@ Orden de las marchas en SECUENCIAL:
 
 ### Lo que conviene saber
 
-**Al subir y bajar, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** (en las Raiden, el centro de la H) hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
+**Al subir y bajar, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** (en las Raiden y las Eaton de Otras, el centro de la H) hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
 
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
 - **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
-La ventana de la PC dibuja la misma placa, con el modelo, el modo y la marcha del teléfono.
+La ventana de la PC dibuja la misma placa y la misma página del tablero, con el modelo, el modo, la marcha y los niveles del teléfono.
 
 ![Las cajas en la ventana de la PC](docs/capturas/pc-cajas.png)
 
+## Retardador
+
+Si la caja lleva retardador, su placa muestra una barra por nivel y los botones + y −.
+
+- **Tocar una barra** pone ese nivel directo. **+ y −** mueven un nivel.
+- El mismo nivel aparece en el tablero, en *FRENOS Y EJES*, y lo mueven RETARDER − y +.
+- Los niveles 0 a 5 usan los botones 45 a 50. En las Allison de 6 o 10 niveles, del 6 en adelante la app manda el 5 y luego pulsos del botón 25.
+- Al cambiar de caja vuelve a 0.
+- **Si depende de la versión, la app lo pregunta** al elegir la caja (*¿Tu caja lleva retardador?*) y lo recuerda para esa caja. Para cambiarlo, vuelve a elegirla.
+- El nivel es lo último que tocaste en la app; el juego no lo avisa. Si no coincide, toca 0.
+
+![Pregunta de la versión](docs/capturas/retardador-version.jpg)
+
+| Caja | Niveles |
+|---|---|
+| Raiden 18 + RET | 5 |
+| Raiden 21 | 5 de fábrica; sin retardador si la tuya no es + RET |
+| Raiden 6, 12 y 13 | Se pregunta: no o 5 |
+| Eaton Fuller 10; Eaton 8LL, 9, 11 y 15; UltraShift y Endurant; Scania GA867 | Se pregunta: no o 3 |
+| Eaton Fuller 13 y 18 | Se pregunta: no, 3 (versiones R) o 4 (Super 13R y Super 18R) |
+| Fuller RT 18, Caterpillar CX31 | 3 |
+| Allison 4000 / 4500 y 4700 RDS | Se pregunta: 3 o 6 |
+| Allison 8 y 12 | 10 |
+| Allison 15 y 16, Volvo I-Shift 12 (2 rev.) | 2 |
+| Volvo I-Shift 12 y 14 | Se pregunta: no o 4 |
+| Scania Opticruise 12 y 14 | Se pregunta: no o 5 |
+| Raiden DynamicPerform 12 y 16 | Se pregunta: no o 3 |
+| Las demás | No llevan: la placa no muestra barras |
+
+En ATS, asigna también los botones 24 (retardador −) y 25 (retardador +).
+
+## Tablero
+
+Las pestañas de abajo cambian de página; también puedes deslizar el dedo.
+
+| | |
+|---|---|
+| ![Principal](docs/capturas/pagina-1-principal.jpg) | ![Luces y clima](docs/capturas/pagina-2-luces-y-clima.jpg) |
+| ![Frenos y ejes](docs/capturas/pagina-3-frenos-y-ejes.jpg) | ![Cabina](docs/capturas/pagina-4-cabina.jpg) |
+| ![Cámaras y radio](docs/capturas/pagina-5-camaras-y-radio.jpg) | ![Juego](docs/capturas/pagina-6-juego.jpg) |
+
+- **Limpiaparabrisas:** apagado y cuatro niveles. Algunos camiones pueden tener menos niveles.
+- **Luces de los botones:** el juego no avisa el estado: la luz de cada botón es lo último que se tocó en la app.
+- **Botones apagados:** si vJoy tiene menos de 128 botones, los que no alcanzan se ven apagados.
+
 # Instalación
 
-> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`. Con el programa de la 1.1 o la 1.0, la app 1.5 no funciona; con el de la 1.2, la 1.3 o la 1.4 sí, pero dibuja la placa anterior. El programa nuevo sí acepta la app 1.0, como Eaton 18, y la 1.1, sin el modelo. El APK lleva la misma firma, así que se instala encima sin desinstalar.
+> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.6 no funciona con un programa anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -168,7 +237,7 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 4. En las H, deja **sin usar la posición 1** del juego. La posición 2 es R (botón 1) y las posiciones 3 a 7 son los botones 2 a 6, en orden. El rango y el splitter suelen llamarse *Shifter toggle 1* y *2*.
 5. Para asignar, pulsa o mueve el control en el teléfono cuando el juego lo pida. Pon la palanca en neutral antes de tocar el rango.
-6. Entra en *Teclas y botones* y asigna los del tablero pulsándolos en el teléfono.
+6. Entra en *Teclas y botones* y asigna los del tablero pulsándolos en el teléfono. No hace falta asignarlos todos: empieza por los que uses.
 7. La caja del teléfono debe ser la que lleva el camión; si no, las marchas no coincidirán.
 
 > **Ojo, falta comprobarlo en el juego:** R, N y D usan los botones 1, 2 y 3, los mismos de las tres primeras casillas de la H. Si asignas los dos usos a la vez, podrían estorbarse. Si pasa, borra las posiciones de la palanca en H mientras uses una caja sin H, o al revés.
@@ -186,19 +255,143 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 | 31 | – | Subir marcha | Subir marcha |
 | 32 | – | Bajar marcha | Bajar marcha |
 
-Estos son iguales en todas las cajas:
+Estos son iguales en todas las cajas. **(M)** es *mantener*: el botón sigue pulsado mientras el dedo está encima. Los demás mandan un pulso.
 
-| Botón | Control | Botón | Control |
+| Botón | En el teléfono | Función en ATS |
+|---|---|---|
+| 9 | CLAXON | Claxon (M) |
+| 10 | CORNETA | Corneta de aire (M) |
+| 11 | Flecha izquierda | Direccional izquierda |
+| 12 | Flecha derecha | Direccional derecha |
+| 13 | FRENO DE PARQUEO | Freno de parqueo |
+| 14 | AIRE DEL REMOLQUE | Suministro de aire del remolque |
+| 15 | MOTOR | Encender y apagar el motor |
+| 16 | LUCES | Cambiar luces |
+| 17 | ALTAS | Luces altas |
+| 18 | EMERGENCIA | Intermitentes |
+| 19 | SIGUIENTE NIVEL, en LUCES Y CLIMA | Limpiaparabrisas: siguiente nivel |
+| 20 | ENGANCHE | Enganchar remolque (M) |
+| 21 | CÁMARA | Cambiar cámara (M) |
+| 22 | MAPA | Mapa (M) |
+| 23 | ACTIVAR | Activar (M) |
+| 24 | RETARDER − | Retardador: bajar un nivel |
+| 25 | RETARDER + | Retardador: subir un nivel |
+| 26 | FRENO DE MOTOR 1 a 3 | Freno de motor: subir |
+| 27 | FRENO DE MOTOR OFF a 2 | Freno de motor: bajar |
+| 28 | CRUCERO | Control de crucero |
+| 29 | CRUCERO − | Crucero: bajar velocidad |
+| 30 | CRUCERO + | Crucero: subir velocidad |
+
+En una caja sin retardador, 24 y 25 se mantienen mientras los pisas.
+
+**Limpiaparabrisas y luces**
+
+| Botón | Función | Nombre interno en ATS | Página |
 |---|---|---|---|
-| 9 | Claxon | 19 | Limpiador |
-| 10 | Corneta | 20 | Enganche |
-| 11 / 12 | Direccional izq. / der. | 21 | Cámara |
-| 13 | Freno de parqueo | 22 | Mapa |
-| 14 | Aire del remolque | 23 | Activar |
-| 15 | Motor | 24 / 25 | Retarder − / + |
-| 16 | Luces | 26 / 27 | Freno de motor + / − |
-| 17 | Altas | 28 | Crucero |
-| 18 | Emergencia | 29 / 30 | Crucero − / + |
+| 33 | Limpiaparabrisas apagado | `wipers0` | PRINCIPAL y LUCES Y CLIMA |
+| 34 | Limpiaparabrisas nivel 1 | `wipers1` | PRINCIPAL y LUCES Y CLIMA |
+| 35 | Limpiaparabrisas nivel 2 | `wipers2` | PRINCIPAL y LUCES Y CLIMA |
+| 36 | Limpiaparabrisas nivel 3 | `wipers3` | PRINCIPAL y LUCES Y CLIMA |
+| 37 | Limpiaparabrisas nivel 4 | `wipers4` | PRINCIPAL y LUCES Y CLIMA |
+| 38 | Limpiaparabrisas: bajar un nivel | `wipersback` | LUCES Y CLIMA |
+| 39 | Estrobos | `beacon` | PRINCIPAL |
+| 40 | Luz interior | `cabinlight` | LUCES Y CLIMA |
+| 41 | Cambio de luces (M) | `lighthorn` | LUCES Y CLIMA |
+| 42 | Luces apagadas | `lightoff` | LUCES Y CLIMA |
+| 43 | Luces de posición | `lightpark` | LUCES Y CLIMA |
+| 44 | Luces bajas | `lighton` | LUCES Y CLIMA |
+
+**Retardador y frenos**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 45 | Retardador nivel 0 | `retarder0` | FRENOS Y EJES y placa |
+| 46 | Retardador nivel 1 | `retarder1` | FRENOS Y EJES y placa |
+| 47 | Retardador nivel 2 | `retarder2` | FRENOS Y EJES y placa |
+| 48 | Retardador nivel 3 | `retarder3` | FRENOS Y EJES y placa |
+| 49 | Retardador nivel 4 | `retarder4` | FRENOS Y EJES y placa |
+| 50 | Retardador nivel 5 | `retarder5` | FRENOS Y EJES y placa |
+| 51 | Freno de motor (M) | `motorbrake` | FRENOS Y EJES |
+| 52 | Freno de motor sí / no | `engbraketog` | FRENOS Y EJES |
+| 53 | Freno del remolque (M) | `trailerbrake` | FRENOS Y EJES |
+| 54 | Bloqueo de diferencial | `diflock` | FRENOS Y EJES |
+
+**Ejes y suspensión**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 55 | Eje elevable del camión | `liftaxle` | FRENOS Y EJES |
+| 56 | Eje elevable del remolque | `liftaxlet` | FRENOS Y EJES |
+| 57 | Suspensión remolque subir (M) | `trlrsuspup` | FRENOS Y EJES |
+| 58 | Suspensión remolque bajar (M) | `trlrsuspdwn` | FRENOS Y EJES |
+| 59 | Suspensión delantera subir (M) | `frontsuspup` | FRENOS Y EJES |
+| 60 | Suspensión delantera bajar (M) | `frontsuspdwn` | FRENOS Y EJES |
+| 61 | Suspensión trasera subir (M) | `rearsuspup` | FRENOS Y EJES |
+| 62 | Suspensión trasera bajar (M) | `rearsuspdwn` | FRENOS Y EJES |
+| 63 | Suspensión normal | `suspreset` | FRENOS Y EJES |
+
+**Cabina**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 64 | Ventana izquierda abrir (M) | `lwinopen` | CABINA |
+| 65 | Ventana izquierda cerrar (M) | `lwinclose` | CABINA |
+| 66 | Ventana derecha abrir (M) | `rwinopen` | CABINA |
+| 67 | Ventana derecha cerrar (M) | `rwinclose` | CABINA |
+| 68 | Cortina izquierda subir (M) | `winlshadeup` | CABINA |
+| 69 | Cortina izquierda bajar (M) | `winlshadedwn` | CABINA |
+| 70 | Cortina derecha subir (M) | `winrshadeup` | CABINA |
+| 71 | Cortina derecha bajar (M) | `winrshadedwn` | CABINA |
+| 72 | Asistente de carril | `laneassist` | CABINA |
+| 73 | Retomar crucero | `cruiectrlres` | CABINA |
+| 74 | Pantalla del tablero | `display` | CABINA |
+| 75 | Pantalla multimedia | `infotainment` | CABINA |
+| 76 | Zoom del mapa del tablero | `dashmapzoom` | CABINA |
+| 77 | Reiniciar viaje | `tripreset` | CABINA |
+| 78 | Ajustar asiento y espejos | `adjuster` | CABINA |
+
+**Radio**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 79 | Radio | `radio` | CÁMARAS Y RADIO |
+| 80 | Siguiente | `radionext` | CÁMARAS Y RADIO |
+| 81 | Anterior | `radioprev` | CÁMARAS Y RADIO |
+| 82 | Volumen + | `radioup` | CÁMARAS Y RADIO |
+| 83 | Volumen − | `radiodown` | CÁMARAS Y RADIO |
+
+**Cámaras**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 84 | Cámara 1 | `cam1` | CÁMARAS Y RADIO |
+| 85 | Cámara 2 | `cam2` | CÁMARAS Y RADIO |
+| 86 | Cámara 3 | `cam3` | CÁMARAS Y RADIO |
+| 87 | Cámara 4 | `cam4` | CÁMARAS Y RADIO |
+| 88 | Cámara 5 | `cam5` | CÁMARAS Y RADIO |
+| 89 | Cámara 6 | `cam6` | CÁMARAS Y RADIO |
+| 90 | Cámara 7 | `cam7` | CÁMARAS Y RADIO |
+| 91 | Cámara 8 | `cam8` | CÁMARAS Y RADIO |
+| 92 | Acercar vista (M) | `camzoom` | CÁMARAS Y RADIO |
+| 93 | Espejos en pantalla | `showmirrors` | CÁMARAS Y RADIO |
+
+**Juego**
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 94 | Menú | `menu` | JUEGO |
+| 95 | GPS: cambiar dato | `advetamode` | JUEGO |
+| 96 | GPS: zoom | `advzoomout` | JUEGO |
+| 97 | GPS: opciones | `advoptions` | JUEGO |
+| 98 | Servicios | `services` | JUEGO |
+| 99 | Administrar garaje | `gar_man` | JUEGO |
+| 100 | Estacionado rápido | `quickpark` | JUEGO |
+| 101 | Mostrar u ocultar indicadores | `showhud` | JUEGO |
+| 102 | Guardado rápido | `quicksave` | JUEGO |
+| 103 | Pausa | `pause` | JUEGO |
+| 104 | Captura de pantalla | `screenshot` | JUEGO |
+
+Del 105 al 128 están libres. El nombre interno es el que usa el archivo `controls.sii` del juego; en el menú sale traducido.
 
 ## Si algo falla
 - **El antivirus marca `Cabina18-PC.exe`:** puede ser una falsa alarma, porque el programa no tiene firma digital de pago y es poco conocido. No apagues el antivirus. Comprueba que tu archivo es el original: en PowerShell, `Get-FileHash .\Cabina18-PC.exe` debe dar lo mismo que `descargas/SHA256.txt`. Si no coincide, bórralo. Si coincide, envíalo a [Microsoft](https://www.microsoft.com/wdsi/filesubmission) para que lo revise, o compílalo tú.
@@ -209,8 +402,8 @@ Estos son iguales en todas las cajas:
 - **El gas queda a la mitad en ATS aunque lo sueltes, o el menú se mueve solo hacia arriba:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *centrado*, no *normal* ni *invertido*. Hasta la 1.5.1 del programa los pedales salían de abajo; ahora salen del centro, para que un pedal suelto no parezca una palanca empujada.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
-- **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.
 - **Desconecté el teléfono y no vuelve solo:** es a propósito. Pulsa *Conectar* junto al teléfono, o *Buscar de nuevo* para aceptar al primero que aparezca.
+- **Un botón del tablero se ve apagado y no hace nada:** a vJoy le faltan botones. Pon 128 en *Configure vJoy* y abre de nuevo el programa de la PC.
 - **Una luz del tablero no coincide con el camión:** el teléfono todavía no lee el juego, solo recuerda lo que tocaste. Usa la tecla del juego en el teclado una vez para emparejarlos.
 - **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás en la ventana lo que llega.
 
