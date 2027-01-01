@@ -33,20 +33,54 @@ var hSteps = map[uint8][2][]string{
 }
 
 func raidens() (out []model) {
-	for _, g := range [][2]int{{5, 1}, {6, 2}, {10, 1}, {12, 2}, {13, 1}, {15, 1}, {18, 1}, {21, 2}, {22, 1}} {
-		n := g[0]
-		if n == 5 { // la de 5 tiene 6 marchas en el juego
-			n = 6
-		}
-		m := model{brand: "RAIDEN", number: fmt.Sprint(g[0]), reverse: []string{"R"},
-			groups: []group{{"BAJAS", (n + 2) / 3}, {"MEDIAS", (n + 1) / 3}, {"ALTAS", n / 3}}}
-		if g[1] == 2 {
+	for _, g := range []struct {
+		name, reverses int
+		ranges         []int // marchas de cada rango de la H
+	}{{5, 1, []int{6}}, {6, 2, []int{6}}, {10, 1, []int{5, 5}}, {12, 2, []int{6, 6}}, {13, 1, []int{7, 6}},
+		{15, 1, []int{5, 5, 5}}, {18, 1, []int{6, 6, 6}}, {21, 2, []int{7, 7, 7}}, {22, 1, []int{8, 7, 7}}} {
+		m := model{brand: "RAIDEN", number: fmt.Sprint(g.name), reverse: []string{"R"}}
+		if g.reverses == 2 {
 			m.reverse = []string{"RL", "RH"}
 		}
-		for i := range n {
-			m.forward = append(m.forward, fmt.Sprintf("L%d", i+1))
+		titles := [][]string{{"MARCHAS"}, {"BAJAS", "ALTAS"}, {"BAJAS", "MEDIAS", "ALTAS"}}[len(g.ranges)-1]
+		for i, n := range g.ranges {
+			m.groups = append(m.groups, group{titles[i], n})
+			for range n {
+				m.forward = append(m.forward, fmt.Sprintf("L%d", len(m.forward)+1))
+			}
 		}
 		out = append(out, m)
+	}
+	return
+}
+
+// grid son las casillas de la H de una Raiden, primero la de arriba y luego la de abajo de
+// cada columna. En cada una van sus marchas de arriba abajo, del rango alto al bajo; ""
+// donde un rango no tiene marcha.
+func (m *model) grid() (slots [][]string) {
+	if len(m.groups) == 1 && len(m.reverse) == 2 { // sin rango, cada reversa tiene su casilla
+		slots = [][]string{{m.reverse[1]}, {m.reverse[0]}}
+	} else {
+		all := slices.Clone(m.reverse)
+		slices.Reverse(all)
+		slots = [][]string{all}
+	}
+	most := 0
+	for _, g := range m.groups {
+		most = max(most, g.count)
+	}
+	for i := range most {
+		var names []string
+		at := 0
+		for _, g := range m.groups {
+			name := ""
+			if i < g.count {
+				name = m.forward[at+i]
+			}
+			names = append([]string{name}, names...)
+			at += g.count
+		}
+		slots = append(slots, names)
 	}
 	return
 }

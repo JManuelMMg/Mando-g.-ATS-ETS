@@ -121,7 +121,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val box = cab.choice.box
         when {
             cab.grid != null -> drawGrid(c, cab.grid!!)
-            raiden -> if (cab.sequential) drawRaidenSimple(c) else drawRaiden(c)
+            raiden -> drawRaidenSimple(c)
             box.isSequence -> if (cab.sequential) drawSimple(c) else drawGears(c)
             cab.sequential -> if (box.isH) drawSteps(c) else drawManual(c)
             box.isH -> drawPlate(c)
@@ -312,69 +312,42 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         text(c, "N", (l + r) / 2, (top + b) / 2 - 8, size, INK, plateFont); text(c, hint, (l + r) / 2, b - 12, 15f, INK)
     }
 
-    /** Raiden 21 en PALANCA: placa en H como la de la Eaton 18, con tres marchas por casilla, una por rango. */
+    /** Raiden en PALANCA: placa en H como la de la Eaton 18, con una marcha por rango en cada casilla. */
     private fun drawGrid(c: Canvas, g: RangeShifter) {
-        val m = cab.choice.model!!
+        val m = cab.choice.model!!; val xs = g.columns.map { GX + it * GW }; val gap = xs[1] - xs[0]
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, "RAIDEN", 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "21 VELOCIDADES", 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
-        text(c, if (g.waiting) "ESPERA" else "RANGE", 579f, 58f, 12f, if (g.waiting) AMBER else Color.WHITE, plateFont)
-        listOf("ALTAS", "MEDIAS", "BAJAS").forEachIndexed { i, s -> text(c, s, 637f, 34f + i * 24, 18f, if (g.range == 2 - i) AMBER else DIM) }
-        img(c, when (g.range) { 0 -> R.drawable.range_lo; 1 -> R.drawable.range_mid; else -> R.drawable.range_hi }, 672f, 19f, 56f, 78f)
+        text(c, m.brand, 422f, 44f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "${m.number} VELOCIDADES", 422f, 70f, 20f, AMBER, align = Paint.Align.LEFT)
+        if (g.ranges == 1) text(c, cab.gear, 670f, 58f, 66f, AMBER)
+        else {
+            text(c, if (g.waiting) "ESPERA" else "RANGE", 579f, 58f, 12f, if (g.waiting) AMBER else Color.WHITE, plateFont)
+            m.groups.forEachIndexed { i, (s, _) -> text(c, s, 637f, 58f + ((g.ranges - 1) / 2f - i) * 24, 18f, if (g.range == i) AMBER else DIM) }
+            img(c, when (g.range) { 0 -> R.drawable.range_lo; g.ranges - 1 -> R.drawable.range_hi; else -> R.drawable.range_mid }, 672f, 19f, 56f, 78f)
+        }
         box(c, 417f, 97f, 728f, 98f, 0f, 0xFF55575B.toInt())
 
-        for (x in GRIDX) box(c, x - 1.5f, GRID_TOP, x + 1.5f, GRID_BOTTOM, 0f, Color.WHITE)
-        box(c, GRIDX[0], GRID_Y - 1.5f, GRIDX[3], GRID_Y + 1.5f, 0f, Color.WHITE)
-        box(c, 463f, GRID_Y - 10, 519f, GRID_Y + 10, 0f, INK); text(c, "Neutral", 491f, GRID_Y, 14f, Color.WHITE, plateFont)
+        // Si la última columna solo tiene casilla arriba, su línea termina en neutral.
+        xs.forEachIndexed { i, x -> box(c, x - 1.5f, GRID_TOP, x + 1.5f, if (i * 2 + 2 > m.slots) GRID_Y + 1.5f else GRID_BOTTOM, 0f, Color.WHITE) }
+        box(c, xs[0], GRID_Y - 1.5f, xs.last(), GRID_Y + 1.5f, 0f, Color.WHITE)
+        val word = minOf(14f, gap * .178f); val mid = xs[0] + gap * .47f
+        box(c, mid - word * 2, GRID_Y - 10, mid + word * 2, GRID_Y + 10, 0f, INK); text(c, "Neutral", mid, GRID_Y, word, Color.WHITE, plateFont)
 
-        for (slot in 1..8) {
-            val x = GRIDX[(slot - 1) / 2]; val y = if (slot % 2 == 1) GRID_TOP else GRID_BOTTOM
-            dst.set(x - 36, y - 36, x + 36, y + 36); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
+        val half = minOf(36f, gap / 2 - 2.5f)
+        for (slot in 1..m.slots) {
+            val x = xs[(slot - 1) / 2]; val y = if (slot % 2 == 1) GRID_TOP else GRID_BOTTOM
+            dst.set(x - half, y - 36, x + half, y + 36); path.rewind(); path.addRoundRect(dst, 12f, 12f, Path.Direction.CW)
             c.save(); c.clipPath(path)
-            // De arriba abajo: altas, medias y bajas. En la reversa, RH y RL.
-            val names = if (slot == 1) m.reverse.reversed() else (2 downTo 0).map { m.forward[it * 7 + slot - 2] }
-            val h = 72f / names.size
+            val names = m.labels(slot); val h = 72f / names.size; val size = when (names.size) { 1 -> 34f; 2 -> 28f; else -> 23f }
             names.forEachIndexed { i, n ->
-                val on = n == cab.gear; val low = i == names.size - 1
-                box(c, x - 36, y - 36 + i * h, x + 36, y - 36 + (i + 1) * h, 0f, if (on) AMBER else if (low) INK else if (i == 0) Color.WHITE else SILVER)
-                text(c, n, x, y - 36 + (i + .5f) * h, 23f, if (low && !on) Color.WHITE else INK, plateFont)
+                val on = n == cab.gear; val low = i > 0 && i == names.size - 1
+                box(c, x - half, y - 36 + i * h, x + half, y - 36 + (i + 1) * h, 0f, if (on) AMBER else if (n == "") GAP else if (low) INK else if (i == 0) Color.WHITE else SILVER)
+                text(c, n, x, y - 36 + (i + .5f) * h, size, if (low && !on) Color.WHITE else INK, plateFont)
             }
-            c.restore(); frame(c, x - 36, y - 36, x + 36, y + 36, 12f, 2f, Color.WHITE)
+            c.restore(); frame(c, x - half, y - 36, x + half, y + 36, 12f, 2f, Color.WHITE)
         }
         knob(c, GX + g.x * GW, GRID_T + g.y * GRID_H, 27f, cab.gear, 18f)
         modeBar(c)
     }
 
-    /** Raiden: cada grupo en una fila, con las casillas, la línea y el pomo de la Eaton 18. */
-    private fun drawRaiden(c: Canvas) {
-        val m = cab.choice.model!!
-        box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, m.brand, 417f, 39f, 21f, Color.WHITE, align = Paint.Align.LEFT)
-        text(c, "${m.number} VELOCIDADES", 417f, 63f, 21f, AMBER, align = Paint.Align.LEFT)
-        text(c, cab.gear, 606f, 50f, 60f, AMBER)
-        box(c, 417f, 80f, 650f, 81f, 0f, 0xFF55575B.toInt())
-        val cell = 199f / m.groups.maxOf { it.second }; var at = 0
-        val size = minOf(30f, (cell - 5) / (m.forward.maxOf { it.length } * .46f))
-        m.groups.forEachIndexed { i, (title, count) ->
-            val gears = m.forward.subList(at, at + count); at += count
-            val y = 95f + i * 59; val hot = cab.gear in gears
-            box(c, 451f + count * cell, y + 25.5f, 693f, y + 28.5f, 0f, Color.WHITE)
-            text(c, title, 413f, y + 27, 14f, if (hot) AMBER else CREAM, align = Paint.Align.LEFT)
-            gears.forEachIndexed { k, g ->
-                val x = 453 + k * cell; val on = g == cab.gear
-                tile(c, x, y, x + cell - 2, y + 54, on, hot)
-                text(c, g, x + cell / 2 - 1, y + 27, size, if (on || hot) INK else Color.WHITE)
-            }
-        }
-        // La que entra primero al bajar desde N queda junto a la N.
-        val w = (118f - (m.reverse.size - 1) * 6) / m.reverse.size
-        m.reverse.reversed().forEachIndexed { i, g ->
-            val x = 415 + i * (w + 6); val on = g == cab.gear
-            tile(c, x, 272f, x + w, 338f, on, false); text(c, g, x + w / 2, 305f, 30f, if (on) INK else Color.WHITE, plateFont)
-        }
-        plateNeutral(c, 539f, 272f, 650f, 338f, 40f, "MANTÉN")
-        plateLever(c, 658f, 730f, 36f, 21f)
-        modeBar(c)
-    }
     /** Raiden en SECUENCIAL: número, N y palanca más grandes. */
     private fun drawRaidenSimple(c: Canvas) {
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
@@ -669,23 +642,23 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val cy = if (raiden) 182f else if (simple) 206f else 256f; val travel = if (raiden) 58f else if (simple) 74f else 40f
         return when {
             raiden && y >= 345 -> grabMode(x)
-            if (raiden && !simple) x >= 654 else if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
+            if (simple) x >= 595 else x >= 581 && y >= 126 -> own("lever") {
                 val mv = { _: Float, py: Float ->
                     val d = cab.lever.move((py - cy) / travel)
                     if (d != 0) { val before = cab.gear; cab.shift(d > 0); if (cab.gear != before || before == "M") tick() }
                 }
                 mv(x, y); Grip(mv) { cab.lever.release() }
             }
-            if (raiden) (if (simple) y >= 187 else y >= 267 && x >= 536) else if (simple) y >= 203 else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
+            if (simple) y >= (if (raiden) 187 else 203) else y >= 296 && x < (if (cab.choice.box.isSequence) 502 else 581) ->
                 own("neutral") { tick(); cab.neutral(); postDelayed(resync, 600); Grip(up = { removeCallbacks(resync) }) }
             else -> null
         }
     }
     private fun grabMode(x: Float): Grip? = if ((x >= 572) != cab.sequential) tap(::toggleMode) else null
-    /** La H de la Raiden 21. Dejar el dedo quieto en neutral empareja, como mantener N. */
+    /** La H de las Raiden. Dejar el dedo quieto en neutral empareja, como mantener N. */
     private fun grabGrid(g: RangeShifter, x: Float, y: Float): Grip? = when {
         y >= 345 -> grabMode(x)
-        y < 98 -> if (x >= 560) tap { g.changeRange(y < 58) } else null
+        y < 98 -> if (x >= 560 && g.ranges > 1) tap { g.changeRange(y < 58) } else null
         else -> own("lever") {
             if (g.slot == 0 && abs(y - GRID_Y) < GRID_H * .1f) postDelayed(resync, 600)
             val mv = { px: Float, py: Float ->
@@ -695,7 +668,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
                 if (g.slot != before) { tick(); if (g.slot != 0) cab.followGrid() }
             }
             // Cruzar neutral no manda nada; soltar la palanca ahí, sí.
-            mv(x, y); Grip(mv) { removeCallbacks(resync); g.release(); cab.followGrid() }
+            g.grab((x - GX) / GW); Grip(mv) { removeCallbacks(resync); g.release(); cab.followGrid() }
         }
     }
     private fun grabSelector(x: Float, y: Float): Grip? =
@@ -765,7 +738,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         private const val GX = 408f; private const val GT = 109f; private const val GW = 329f; private const val GH = 285f; private const val GY = GT + GH / 2
         private val COLX = Shifter.COLS.map { GX + it * GW }
         private const val CELL_TOP = GT + .125f * GH; private const val CELL_BOTTOM = GT + .875f * GH
-        private val GRIDX = RangeShifter.COLS.map { GX + it * GW }; private const val SILVER = 0xFFB4B7BC.toInt()
+        private const val SILVER = 0xFFB4B7BC.toInt(); private const val GAP = 0xFF303236.toInt()
         private const val GRID_T = 101f; private const val GRID_H = 242f; private const val GRID_Y = 222f; private const val GRID_TOP = 138f; private const val GRID_BOTTOM = 306f
         private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f)
         private const val CHROME = 0xFF8B8E93.toInt()

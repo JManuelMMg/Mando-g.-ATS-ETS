@@ -35,11 +35,12 @@ class PlatesTest {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
         File("build/shots/placas").mkdirs(); File("build/shots/placas/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    /** Lleva la palanca en H de la Raiden 21 a una casilla, de 1 a 8, como un dedo: columna, neutral y marcha. */
+    /** Lleva la palanca en H de una Raiden a una casilla, desde 1, como un dedo: columna, neutral y marcha. */
     private fun gear(slot: Int) {
-        val x = 454f + (slot - 1) / 2 * 79; val from = v.let { CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(it) as Cab }.grid!!
-        touch(MotionEvent.ACTION_DOWN, 408 + from.x * 329, 101 + from.y * 242); touch(MotionEvent.ACTION_MOVE, 408 + from.x * 329, 222f)
-        touch(MotionEvent.ACTION_MOVE, x, 222f); touch(MotionEvent.ACTION_MOVE, x, if (slot % 2 == 1) 150f else 300f); touch(MotionEvent.ACTION_UP, x, if (slot % 2 == 1) 150f else 300f)
+        val g = (CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(v) as Cab).grid!!
+        val x = 408 + g.columns[(slot - 1) / 2] * 329; val end = if (slot % 2 == 1) 150f else 300f
+        touch(MotionEvent.ACTION_DOWN, 408 + g.x * 329, 101 + g.y * 242); touch(MotionEvent.ACTION_MOVE, 408 + g.x * 329, 222f)
+        touch(MotionEvent.ACTION_MOVE, x, 222f); touch(MotionEvent.ACTION_MOVE, x, end); touch(MotionEvent.ACTION_UP, x, end)
     }
     private fun all() = Box.entries.flatMap { b -> if (b.isSequence) b.models.map { Choice(b, it) } else listOf(Choice(b)) }
     private fun name(c: Choice) = if (c.model == null) "${c.box.id}" else "${c.box.id}-${c.model!!.id.replace(' ', '-').lowercase()}"
@@ -49,7 +50,7 @@ class PlatesTest {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); show(c)
             if (c.stepped) { repeat(if (ch.box == Box.AUTOMATIC) 1 else (ch.model?.forward ?: ch.box.steps!!.first).size * 3 / 7) { tap(690f, 140f) } }
             else if (ch.box == Box.AUTOMATIC) tap(465f, 326f)
-            else if (c.grid != null) { tap(637f, 40f); gear(4); assertEquals("L10", c.gear) }
+            else if (c.grid != null) { tap(637f, 40f); gear(4); assertNotEquals("N", c.gear) }
             assertTrue(name(ch), c.gear != "N" || ch.box.isH && !seq)
             val n = name(ch) + if (seq) "-secuencial" else "-palanca"
             shot(n); size(1280, 720); shot("angosto-$n")
@@ -88,10 +89,40 @@ class PlatesTest {
         repeat(3) { tap(637f, 80f) }; gear(1); assertEquals("RL", c.gear); assertEquals(listOf(n, down), presses(c))
         tap(637f, 40f); gear(1); assertEquals("RH", c.gear); assertEquals(listOf(down), presses(c))
     }
+    @Test fun `en la H de cada Raiden se llega a todas las marchas`() {
+        for (m in Model.RAIDEN) for (range in m.groups.indices) {
+            val c = Cab(Choice(Box.SEQUENTIAL, m)); show(c); val seen = mutableListOf<String>()
+            repeat(range) { tap(637f, 40f) }; assertEquals(range, c.grid!!.range)
+            for (s in 1..m.slots) {
+                gear(s); presses(c); val k = m.at(s, range)
+                assertEquals("${m.id} $s", if (k == 0) "N" else if (k > 0) m.forward[k - 1] else m.reverse[-k - 1], c.gear)
+                if (k != 0) assertTrue("$k en la placa", c.gear in m.labels(s))
+                if (k > 0) seen += c.gear
+            }
+            val from = m.groups.take(range).sumOf { it.second }
+            assertEquals(m.forward.subList(from, from + m.groups[range].second), seen)
+            // Una casilla que no está dibujada no existe: la palanca se queda en neutral.
+            if (m.slots % 2 == 1) { gear(m.slots + 1); assertEquals(m.id, "N", c.gear) }
+            if (range == m.groups.size - 1) { gear(m.slots - 1); shot("h-${m.number}") }
+        }
+    }
+    @Test fun `cada Raiden reparte sus marchas y rangos`() {
+        assertEquals(listOf("5:6", "6:6", "10:5+5", "12:6+6", "13:7+6", "15:5+5+5", "18:6+6+6", "21:7+7+7", "22:8+7+7"),
+            Model.RAIDEN.map { "${it.number}:${it.groups.joinToString("+") { g -> "${g.second}" }}" })
+        val c = Cab(Choice(Box.SEQUENTIAL, Model.RAIDEN[1])); show(c)
+        gear(2); assertEquals("RL", c.gear); gear(1); assertEquals("RH", c.gear); gear(3); assertEquals("L1", c.gear)
+    }
+    @Test fun `un dedo que cae en otra columna no mete la marcha de al lado`() {
+        val c = Cab(Choice(Box.SEQUENTIAL)); show(c); gear(2); assertEquals("L1", c.gear); presses(c)
+        // Toca L6, arriba a la derecha, sin arrastrar y luego con un temblor: nunca reversa.
+        tap(691f, 138f); assertEquals("L1", c.gear)
+        touch(MotionEvent.ACTION_DOWN, 691f, 138f); touch(MotionEvent.ACTION_MOVE, 691f, 139f); touch(MotionEvent.ACTION_MOVE, 691f, 140f); touch(MotionEvent.ACTION_UP, 691f, 140f)
+        assertEquals("L6", c.gear); assertFalse(2 in presses(c))
+    }
     @Test fun `tocar una marcha de la placa no salta a ella`() {
         for (ch in all()) for (seq in listOf(false, true)) {
             val c = Cab(ch, if (seq) setOf(ch.box) else emptySet()); if (!c.stepped && c.grid == null || seq && ch.box.isSequence) continue
-            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 630 else 576) step 10) for (y in (if (c.grid == null) 45 else 105)..(if (ch.box == Box.SEQUENTIAL) 262 else 290) step 15) tap(x.toFloat(), y.toFloat())
+            show(c); for (x in 416..(if (ch.box == Box.SEQUENTIAL) 730 else 576) step 10) for (y in (if (c.grid == null) 45 else 105)..(if (ch.box == Box.SEQUENTIAL) 340 else 290) step 15) tap(x.toFloat(), y.toFloat())
             assertEquals("N", c.gear); repeat(50) { assertEquals(0, java.nio.ByteBuffer.wrap(c.frame(16)).getInt(16)) }
         }
     }

@@ -1,6 +1,9 @@
 package main
 
-import "image"
+import (
+	"image"
+	"slices"
+)
 
 // Las placas de las cajas y el modo secuencial, con las medidas de CabinView.kt.
 
@@ -115,75 +118,94 @@ func (s *scene) plateNeutral(v Look, l, t, r, b, size float64, hint string) {
 	s.text(hint, (l+r)/2, b-12, 15, ink, s.narrow, center)
 }
 
-// grid es la Raiden 21 en palanca: una H como la de la Eaton 18 con tres marchas por casilla.
+// grid es una Raiden en palanca: una H como la de la Eaton 18 con una marcha por rango en cada casilla.
 // El teléfono solo manda la marcha, así que en neutral no se sabe qué rango está elegido.
 func (s *scene) grid(v Look, m *model) {
-	slot, tier := 0, -1
-	for i, g := range m.forward {
-		if g == v.Gear {
-			slot, tier = i%7+2, i/7
+	slots, ranges := m.grid(), len(m.groups)
+	here, tier := -1, 0
+	for i, names := range slots {
+		if k := slices.Index(names, v.Gear); k >= 0 {
+			here, tier = i, len(names)-1-k
 		}
 	}
-	for i, g := range m.reverse {
-		if g == v.Gear {
-			slot, tier = 1, i
+	s.text(m.brand, 422, 44, 20, white, s.narrow, left)
+	s.text(m.number+" VELOCIDADES", 422, 70, 20, amber, s.narrow, left)
+	if ranges == 1 {
+		s.text(v.Gear, 670, 58, 66, amber, s.narrow, center)
+	} else {
+		forward := slices.Contains(m.forward, v.Gear)
+		s.text("RANGE", 579, 58, 12, white, s.plate, center)
+		for i, g := range m.groups {
+			s.text(g.title, 637, 58+(float64(ranges-1)/2-float64(i))*24, 18, pick(forward && tier == i, amber, dim), s.narrow, center)
 		}
+		pic := "range_lo.webp"
+		if forward && tier == ranges-1 {
+			pic = "range_hi.webp"
+		} else if forward && tier > 0 {
+			pic = "range_mid.webp"
+		}
+		s.pic(pic, 672, 19, 56, 78)
 	}
-	s.text("RAIDEN", 422, 44, 20, white, s.narrow, left)
-	s.text("21 VELOCIDADES", 422, 70, 20, amber, s.narrow, left)
-	s.text("RANGE", 579, 58, 12, white, s.plate, center)
-	for i, name := range [3]string{"ALTAS", "MEDIAS", "BAJAS"} {
-		s.text(name, 637, 34+float64(i)*24, 18, pick(slot > 1 && tier == 2-i, amber, dim), s.narrow, center)
-	}
-	pic := "range_lo.webp"
-	if slot > 1 && tier > 0 {
-		pic = [3]string{"", "range_mid.webp", "range_hi.webp"}[tier]
-	}
-	s.pic(pic, 672, 19, 56, 78)
 	s.box(417, 97, 728, 98, 0, 0xFF55575B)
 
 	const top, mid, bottom = 138., 222., 306.
-	var xs [4]float64
+	xs := [][]float64{{.18, .5, .82}, {.14, .38, .62, .86}, {.115, .3075, .5, .6925, .885}}[(len(slots)+1)/2-3]
+	xs = slices.Clone(xs)
 	for i := range xs {
-		xs[i] = gx + (.14+.24*float64(i))*gw
-		s.box(xs[i]-1.5, top, xs[i]+1.5, bottom, 0, white)
+		xs[i] = gx + xs[i]*gw
+		end := bottom
+		if i*2+2 > len(slots) { // esa columna solo tiene casilla arriba
+			end = mid + 1.5
+		}
+		s.box(xs[i]-1.5, top, xs[i]+1.5, end, 0, white)
 	}
-	s.box(xs[0], mid-1.5, xs[3], mid+1.5, 0, white)
-	s.box(463, mid-10, 519, mid+10, 0, ink)
-	s.text("Neutral", 491, mid, 14, white, s.plate, center)
-	for n := 1; n <= 8; n++ {
-		x, y, names := xs[(n-1)/2], top, []string{"RH", "RL"}
-		if n%2 == 0 {
+	gap := xs[1] - xs[0]
+	s.box(xs[0], mid-1.5, xs[len(xs)-1], mid+1.5, 0, white)
+	word, wx := min(14, gap*.178), xs[0]+gap*.47
+	s.box(wx-word*2, mid-10, wx+word*2, mid+10, 0, ink)
+	s.text("Neutral", wx, mid, word, white, s.plate, center)
+	half := min(36, gap/2-2.5)
+	for n, names := range slots {
+		x, y, last := xs[n/2], top, len(names)-1
+		if n%2 == 1 {
 			y = bottom
 		}
-		if n > 1 {
-			names = []string{m.forward[14+n-2], m.forward[7+n-2], m.forward[n-2]}
-		}
-		h := 72 / float64(len(names))
+		h, size := 72/float64(len(names)), [3]float64{34, 28, 23}[last]
 		color := func(i int) uint32 {
-			return pick(names[i] == v.Gear, amber, [3]uint32{white, 0xFFB4B7BC, ink}[pick(i == len(names)-1, 2, uint32(i))])
+			switch {
+			case names[i] == v.Gear:
+				return amber
+			case names[i] == "":
+				return 0xFF303236
+			case i == 0:
+				return white
+			case i == last:
+				return ink
+			}
+			return 0xFFB4B7BC
 		}
-		last := len(names) - 1
-		s.box(x-36, y-36, x+36, y+36, 12, color(0))
+		s.box(x-half, y-36, x+half, y+36, 12, color(0))
 		if last == 2 {
-			s.box(x-36, y-36+h, x+36, y-36+2*h, 0, color(1))
+			s.box(x-half, y-36+h, x+half, y-36+2*h, 0, color(1))
 		}
-		t := y + 36 - h
-		s.fill(new(path).move(x-36, t).line(x+36, t).line(x+36, y+24).curve(x+36, y+30.6, x+30.6, y+36, x+24, y+36).
-			line(x-24, y+36).curve(x-30.6, y+36, x-36, y+30.6, x-36, y+24), image.NewUniform(argb(color(last))))
+		if last > 0 {
+			t := y + 36 - h
+			s.fill(new(path).move(x-half, t).line(x+half, t).line(x+half, y+24).curve(x+half, y+30.6, x+half-5.4, y+36, x+half-12, y+36).
+				line(x-half+12, y+36).curve(x-half+5.4, y+36, x-half, y+30.6, x-half, y+24), image.NewUniform(argb(color(last))))
+		}
 		for i, g := range names {
-			s.text(g, x, y-36+(float64(i)+.5)*h, 23, pick(i == last && g != v.Gear, white, ink), s.plate, center)
+			s.text(g, x, y-36+(float64(i)+.5)*h, size, pick(i > 0 && i == last && g != v.Gear, white, ink), s.plate, center)
 		}
-		s.frame(x-36, y-36, x+36, y+36, 12, 2, white)
+		s.frame(x-half, y-36, x+half, y+36, 12, 2, white)
 	}
 	kx, ky := gx+.5*gw, mid
-	if slot > 0 {
-		kx, ky = xs[(slot-1)/2], [2]float64{101 + .42*242, 101 + .58*242}[(slot-1)%2]
+	if here >= 0 {
+		kx, ky = xs[here/2], [2]float64{101 + .42*242, 101 + .58*242}[here%2]
 	}
 	s.knob(kx, ky, 27, v.Gear, 18)
 }
 
-// raiden es la placa de las Raiden: cada grupo en una fila, o el modo secuencial.
+// raiden es la placa de las Raiden: la H, o el modo secuencial.
 func (s *scene) raiden(v Look, m *model) {
 	for i, name := range [2]string{"PALANCA", "SECUENCIAL"} {
 		x, on := 415+float64(i)*159.5, v.Sequential == (i == 1)
@@ -198,46 +220,7 @@ func (s *scene) raiden(v Look, m *model) {
 		s.plateLever(v, 600, 730, 52, 30)
 		return
 	}
-	if m.number == "21" {
-		s.grid(v, m)
-		return
-	}
-	s.text(m.brand, 417, 39, 21, white, s.narrow, left)
-	s.text(m.number+" VELOCIDADES", 417, 63, 21, amber, s.narrow, left)
-	s.text(v.Gear, 606, 50, 60, amber, s.narrow, center)
-	s.box(417, 80, 650, 81, 0, 0xFF55575B)
-	most, long, at := 1, 1, 0
-	for _, g := range m.groups {
-		most = max(most, g.count)
-	}
-	for _, g := range m.forward {
-		long = max(long, len(g))
-	}
-	cell := 199 / float64(most)
-	size := min(30, (cell-5)/(float64(long)*.46))
-	for i, g := range m.groups {
-		list, y, hot := m.forward[at:at+g.count], 95+float64(i)*59, false
-		at += g.count
-		for _, name := range list {
-			hot = hot || name == v.Gear
-		}
-		s.box(451+float64(g.count)*cell, y+25.5, 693, y+28.5, 0, white)
-		s.text(g.title, 413, y+27, 14, pick(hot, amber, cream), s.narrow, left)
-		for k, name := range list {
-			x := 453 + float64(k)*cell
-			s.tile(x, y, x+cell-2, y+54, name == v.Gear, hot)
-			s.text(name, x+cell/2-1, y+27, size, pick(hot, ink, white), s.narrow, center)
-		}
-	}
-	n := len(m.reverse)
-	w := (118 - float64(n-1)*6) / float64(n)
-	for i := range n { // la que entra primero al bajar desde N queda junto a la N
-		g, x := m.reverse[n-1-i], 415+float64(i)*(w+6)
-		s.tile(x, 272, x+w, 338, g == v.Gear, false)
-		s.text(g, x+w/2, 305, 30, pick(g == v.Gear, ink, white), s.plate, center)
-	}
-	s.plateNeutral(v, 539, 272, 650, 338, 40, "MANTÉN")
-	s.plateLever(v, 658, 730, 36, 21)
+	s.grid(v, m)
 }
 
 // gears es la placa de Otras: todas las marchas, N, reversas y palanca.

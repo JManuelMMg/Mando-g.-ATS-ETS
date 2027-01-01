@@ -96,42 +96,52 @@ class Shifter(private val box: Box = Box.EATON18) {
 }
 
 /**
- * Palanca en H de la Raiden 21: R y 7 posiciones por 3 rangos (bajas, medias y altas).
+ * Palanca en H de las Raiden: la reversa y las marchas de cada rango, según el modelo.
  * Como en la Eaton 18, el rango se prepara antes y entra al pasar por neutral.
  */
-class RangeShifter {
+class RangeShifter(private val model: Model) {
+    val columns = when ((model.slots + 1) / 2) {
+        3 -> listOf(.18f, .5f, .82f)
+        4 -> listOf(.14f, .38f, .62f, .86f)
+        else -> listOf(.115f, .3075f, .5f, .6925f, .885f)
+    }
+    private val near = (columns[1] - columns[0]) * .6f
     var x = .5f; private set
     var y = .5f; private set
-    /** Rango elegido, de 0 a 2, y el que está engranado. */
+    /** Rango elegido, desde 0, y el que está engranado. */
     var range = 0; private set
     var engaged = 0; private set
+    val ranges get() = model.groups.size
     val waiting get() = range != engaged
 
-    /** Casilla: 0 neutral, 1 R, y de 2 a 8 las siete marchas del rango. */
-    val slot get() = if (y == .5f) 0 else COLS.indexOf(nearest(x)) * 2 + (if (y < .5f) 1 else 2)
-    /** Marcha que pide la palanca: 0 neutral, 1 a 21 adelante, -1 RL y -2 RH. */
-    val target get() = when (val s = slot) { 0 -> 0; 1 -> if (engaged == 0) -1 else -2; else -> engaged * 7 + s - 1 }
+    /** Casilla, desde 1, primero la de arriba y luego la de abajo de cada columna; 0 en neutral. */
+    val slot get() = if (y == .5f) 0 else slotAt(nearest(x), y)
+    /** Marcha que pide la palanca: 0 neutral, positivo adelante y negativo reversa. */
+    val target get() = if (slot == 0) 0 else model.at(slot, engaged)
 
-    fun changeRange(up: Boolean) { range = (range + if (up) 1 else -1).coerceIn(0, 2); if (slot == 0) engaged = range }
+    fun changeRange(up: Boolean) { range = (range + if (up) 1 else -1).coerceIn(0, ranges - 1); if (slot == 0) engaged = range }
 
+    /** El dedo toca la pantalla: nunca mete una marcha, solo acerca la palanca si está en neutral. */
+    fun grab(px: Float) { if (slot == 0) move(px, .5f) }
     fun move(px: Float, py: Float) {
-        if (abs(py - .5f) < .1f) {
-            if (y == .5f) x = px.coerceIn(COLS.first(), COLS.last())
-            y = .5f; engaged = range
-            return
+        val cx = px.coerceIn(columns.first(), columns.last()); val n = nearest(x)
+        if (abs(py - .5f) < .1f) { if (y == .5f) x = cx; neutral(); return }
+        val from = y
+        if ((y - .5f) * (py - .5f) <= 0) { // sale de neutral o lo cruza, aunque el dedo se salte el centro
+            neutral()
+            // Solo entra en la columna que está bajo el dedo, y si esa casilla existe.
+            if (from == .5f && abs(n - x) > .08f || abs(cx - n) > near || slotAt(n, py) > model.slots) { x = cx; return }
         }
-        val n = nearest(x)
-        if (y == .5f && abs(n - x) > .08f) { x = px.coerceIn(COLS.first(), COLS.last()); return }
-        x = n
-        if ((y - .5f) * (py - .5f) < 0) engaged = range // un dedo rápido puede saltarse el centro
-        y = py.coerceIn(TOP, BOTTOM)
+        x = n; y = py.coerceIn(TOP, BOTTOM)
     }
     fun release() {
         if (y == .5f) { x = .5f; engaged = range } else { x = nearest(x); y = if (y < .5f) TOP else BOTTOM }
     }
-    private fun nearest(v: Float) = COLS.minByOrNull { abs(it - v) }!!
+    private fun neutral() { y = .5f; engaged = range }
+    private fun slotAt(column: Float, v: Float) = columns.indexOf(column) * 2 + if (v < .5f) 1 else 2
+    private fun nearest(v: Float) = columns.minByOrNull { abs(it - v) }!!
 
-    companion object { val COLS = listOf(.14f, .38f, .62f, .86f); const val TOP = .42f; const val BOTTOM = .58f }
+    companion object { const val TOP = .42f; const val BOTTOM = .58f }
 }
 
 /** Volante: suma giros del dedo y vuelve solo al centro. */

@@ -12,7 +12,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     val stepped get() = (sequential || choice.box.isSequence) && grid == null
     var shifter = Shifter(choice.box); private set
     private var sequence = newSequence()
-    /** Palanca en H de la Raiden 21 en modo PALANCA; null en las demás. */
+    /** Palanca en H de las Raiden en modo PALANCA; null en las demás. */
     var grid = newGrid(); private set
     private var selector = "N"
     val lever = PushLever()
@@ -36,7 +36,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
         else -> selector
     }
 
-    private fun newGrid() = if (choice.box == Box.SEQUENTIAL && choice.model!!.number == "21" && !sequential) RangeShifter() else null
+    private fun newGrid() = if (choice.box == Box.SEQUENTIAL && !sequential) RangeShifter(choice.model!!) else null
     private fun newSequence() = (choice.model?.let { it.forward to it.reverse } ?: if (sequential) choice.box.steps else null)?.let { Sequence(it.first, it.second) }
 
     /** Por qué no se puede cambiar de caja o de modo ahora, o null si se puede. */
