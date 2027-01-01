@@ -1,6 +1,6 @@
 # Mando G. para ATS y ETS
 
-Convierte un teléfono Android en la cabina de un camión para **American Truck Simulator**: volante, caja de 18 velocidades, pedales deslizantes y tablero. La app se llama **Cabina 18** y se conecta a la PC por Wi-Fi.
+Convierte un teléfono Android en la cabina de un camión para **American Truck Simulator**: volante, seis tipos de caja de velocidades, pedales deslizantes y tablero. La app se llama **Cabina 18** y se conecta a la PC por Wi-Fi.
 
 ![Cabina con volante, palanca y pedales](docs/capturas/cabina.jpg)
 
@@ -12,7 +12,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 
 ## Qué hace
 - **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
-- **Caja de 18 velocidades** en H con rango y splitter. Si cambias el rango con una marcha puesta, espera a que pases por neutral.
+- **Seis cajas de velocidades:** eliges la de tu camión y la palanca cambia. Ver [Las seis cajas](#las-seis-cajas).
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
 - **Ventana en la PC:** se ve igual que el teléfono y muestra en vivo lo que mueves. Es solo para ver; todo se maneja desde el teléfono.
@@ -20,7 +20,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Primera versión. Las pruebas automáticas pasan, pero falta probarla en un teléfono real, con vJoy real y dentro de ATS 1.62. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.1. La conexión del teléfono a la PC y a vJoy ya se probó con equipos reales en la 1.0. Las seis cajas de la 1.1 solo tienen pruebas automáticas: falta usarlas con un teléfono, vJoy y **dentro de ATS 1.62**. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -34,7 +34,41 @@ Teléfono (app) --Wi-Fi, UDP 28460--> Cabina18-PC.exe --> vJoy --> juego
 | `pc/` | Código del programa de la PC, en Go |
 | `docs/` | Diseño, capturas, licencias y modelos 3D |
 
+## Las seis cajas
+
+Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja en uso y abre las seis opciones. La elección queda guardada; de fábrica viene la Eaton 18. Para cambiar hay que estar en neutral y sin gas: si no, la app lo avisa.
+
+![Elegir la caja](docs/capturas/selector.jpg)
+
+| Caja | Cómo se maneja | Ejemplos |
+|---|---|---|
+| **1. Secuencial** | Palanca de subir y bajar, botón N y marcha en grande | Raiden de 5, 6, 10, 12, 13, 15, 18, 21 y 22 |
+| **2. Automática** | R, N, D y botones + y − | Allison, DT12, I-Shift, mDRIVE, PACCAR TX-12, UltraShift, Opticruise |
+| **3. Eaton Fuller 10** | Palanca en H con rango | FRO-15210C, FRO-16210C |
+| **4. Eaton Fuller 13** | H con rango; el splitter solo sirve de 5 a 8 | RTLO-16913A, RTLO-18913A, RTLO-20913A |
+| **5. Eaton Fuller 18** | H con rango y splitter | RTLO-18918B, RTLO-20918B, RTLO-22918B |
+| **6. Otras** | Como la secuencial | Eaton 9, 11 y 15; Maxitorque 5, 6, 10 y 12 |
+
+| | |
+|---|---|
+| ![Secuencial](docs/capturas/caja-1-secuencial.jpg) | ![Automática](docs/capturas/caja-2-automatica.jpg) |
+| ![Eaton 10](docs/capturas/caja-3-eaton-10.jpg) | ![Eaton 13](docs/capturas/caja-4-eaton-13.jpg) |
+| ![Eaton 18](docs/capturas/caja-5-eaton-18.jpg) | ![Otras](docs/capturas/caja-6-otras.jpg) |
+
+**En las cajas 1 y 6, la marcha es un cálculo de la app.** El juego no le dice en cuál va el camión, así que puede desfasarse, por ejemplo si cambias con el teclado, se corta la señal o abres la app con una marcha puesta. Para emparejarlas, **mantén pulsado N** hasta que salga *Caja emparejada en N*: manda neutral al juego y deja la app en N.
+
+- **Secuencial:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
+- **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
+- **Automática:** solo muestra R, N o D, porque la marcha la sabe solo el juego.
+- **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
+
+La ventana de la PC dibuja la misma caja. De las secuenciales muestra el tipo y la marcha, no el modelo.
+
+![Las seis cajas en la ventana de la PC](docs/capturas/pc-cajas.png)
+
 # Instalación
+
+> **¿Ya tenías la 1.0?** Actualiza **juntos** el APK y el `.exe`. La app 1.1 no funciona con el programa viejo. El programa nuevo sí acepta la app 1.0, como Eaton 18. El APK lleva la misma firma, así que se instala encima sin desinstalar.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -64,30 +98,53 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 1. En *Opciones > Controles*, elige **vJoy Device** como mando.
 2. Asigna los ejes moviendo cada control en el teléfono: dirección = X, acelerador = Y, freno = Z, embrague = Rx. Si un pedal funciona al revés, marca *invertir*.
-3. Tipo de transmisión: **H-shifter** (palanca en H). Distribución: **Eaton Fuller 18**.
-4. Asigna las **6 posiciones** de la palanca. El juego muestra qué posición pide: lleva la palanca del teléfono a la misma casilla.
-5. *Shifter toggle 1* y *2* son el rango y el splitter. Pon la palanca en neutral antes de tocar el rango.
+3. Elige el tipo de transmisión y asigna los botones según la caja del teléfono:
+
+| Caja en el teléfono | Transmisión en ATS | Qué asignar |
+|---|---|---|
+| 1. Secuencial y 6. Otras | **Secuencial** | Subir marcha = 31, bajar marcha = 32, neutral = 2 |
+| 2. Automática | **Automática** | Reversa = 1, neutral = 2, drive = 3. Cambio manual: subir = 31, bajar = 32 |
+| 3. Eaton Fuller 10 | **Palanca en H**, distribución Eaton Fuller **10** | Posiciones con 1 a 6, rango = 7 |
+| 4. Eaton Fuller 13 | **Palanca en H**, distribución Eaton Fuller **13** | Posiciones con 1 a 6, rango = 7, splitter = 8 |
+| 5. Eaton Fuller 18 | **Palanca en H**, distribución Eaton Fuller **18** | Posiciones con 1 a 6, rango = 7, splitter = 8 |
+
+4. En las H, deja **sin usar la posición 1** del juego. La posición 2 es R (botón 1) y las posiciones 3 a 7 son los botones 2 a 6, en orden. El rango y el splitter suelen llamarse *Shifter toggle 1* y *2*.
+5. Para asignar, pulsa o mueve el control en el teléfono cuando el juego lo pida. Pon la palanca en neutral antes de tocar el rango.
 6. Entra en *Teclas y botones* y asigna los del tablero pulsándolos en el teléfono.
-7. El camión debe tener una caja **Eaton Fuller de 18** velocidades; si no, las marchas no coincidirán.
+7. La caja del teléfono debe ser la que lleva el camión; si no, las marchas no coincidirán.
+
+> **Ojo, falta comprobarlo en el juego:** R, N y D usan los botones 1, 2 y 3, los mismos de las tres primeras casillas de la H. Si asignas los dos usos a la vez, podrían estorbarse. Si pasa, borra las posiciones de la palanca en H mientras uses una caja sin H, o al revés.
+
+| Botón | Cajas en H (3, 4 y 5) | Cajas 1 y 6 | Caja 2 |
+|---|---|---|---|
+| 1 | R | – | Reversa |
+| 2 | LO (18), L (13), 1 / 6 (10) | Neutral | Neutral |
+| 3 | 1 / 5 (13 y 18), 2 / 7 (10) | – | Drive |
+| 4 | 2 / 6 (13 y 18), 3 / 8 (10) | – | – |
+| 5 | 3 / 7 (13 y 18), 4 / 9 (10) | – | – |
+| 6 | 4 / 8 (13 y 18), 5 / 10 (10) | – | – |
+| 7 | Rango HI | – | – |
+| 8 | Splitter H (13 y 18) | – | – |
+| 31 | – | Subir marcha | Subir marcha |
+| 32 | – | Bajar marcha | Bajar marcha |
+
+Estos son iguales en todas las cajas:
 
 | Botón | Control | Botón | Control |
 |---|---|---|---|
-| 1 | R | 16 | Luces |
-| 2 | LO | 17 | Altas |
-| 3 | 1 / 5 | 18 | Emergencia |
-| 4 | 2 / 6 | 19 | Limpiador |
-| 5 | 3 / 7 | 20 | Enganche |
-| 6 | 4 / 8 | 21 | Cámara |
-| 7 | Rango HI | 22 | Mapa |
-| 8 | Splitter H | 23 | Activar |
-| 9 | Claxon | 24 / 25 | Retarder − / + |
-| 10 | Corneta | 26 / 27 | Freno de motor + / − |
-| 11 / 12 | Direccional izq. / der. | 28 | Crucero |
-| 13 | Freno de parqueo | 29 / 30 | Crucero − / + |
-| 14 | Aire del remolque | | |
-| 15 | Motor | | |
+| 9 | Claxon | 19 | Limpiador |
+| 10 | Corneta | 20 | Enganche |
+| 11 / 12 | Direccional izq. / der. | 21 | Cámara |
+| 13 | Freno de parqueo | 22 | Mapa |
+| 14 | Aire del remolque | 23 | Activar |
+| 15 | Motor | 24 / 25 | Retarder − / + |
+| 16 | Luces | 26 / 27 | Freno de motor + / − |
+| 17 | Altas | 28 | Crucero |
+| 18 | Emergencia | 29 / 30 | Crucero − / + |
 
 ## Si algo falla
+- **El punto sigue rojo después de actualizar:** casi siempre es que el `.exe` es el viejo. Ciérralo y abre el nuevo.
+- **La marcha del teléfono no es la del camión (cajas 1 y 6):** mantén pulsado N.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.

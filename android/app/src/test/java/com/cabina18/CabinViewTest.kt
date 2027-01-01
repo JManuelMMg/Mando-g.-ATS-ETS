@@ -76,6 +76,67 @@ class CabinViewTest {
         press(0, 620f, 340f); lift(0); assertEquals(CabinView.Screen.CABIN, v.screen)
     }
     @Test fun `pantallas de otras proporciones`() { shot("reposo"); size(2400, 1080); shot("20x9"); size(1920, 1200); shot("tableta") }
+    private fun tap(x: Float, y: Float) { press(0, x, y); lift(0) }
+    private fun idle(ms: Long) = Shadows.shadowOf(Looper.getMainLooper()).idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+    private fun openBoxes() { tap(126f, 375f); assertEquals(CabinView.Screen.BOXES, v.screen) }
+
+    @Test fun `elegir cada caja y capturarla`() {
+        var saved: Choice? = null
+        v = CabinView(v.context, cab, {}) { saved = it }; size(1830, 824); v.connected = true
+        openBoxes(); shot("selector")
+        tap(150f, 140f); assertEquals(CabinView.Screen.MODELS, v.screen); shot("modelos-raiden")
+        tap(460f, 320f); assertEquals("21", cab.choice.model!!.number); assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(cab.choice, saved)
+        repeat(8) { tap(653f, 140f) }; assertEquals("L8", cab.gear); press(0, 653f, 140f); shot("caja-1"); lift(0)
+        tap(490f, 300f); assertEquals("N", cab.gear)
+        openBoxes(); tap(450f, 140f); assertEquals(Box.AUTOMATIC, cab.choice.box)
+        tap(490f, 330f); assertEquals("D", cab.gear); shot("caja-2"); tap(490f, 200f)
+        openBoxes(); tap(750f, 140f); assertEquals(Box.EATON10, cab.choice.box)
+        tap(660f, 60f); press(0, 572f, 251f); drag(0, 678f, 251f); drag(0, 678f, 380f); assertEquals("10", cab.gear); shot("caja-3"); drag(0, 678f, 251f); lift(0)
+        openBoxes(); tap(150f, 320f); assertEquals(Box.EATON13, cab.choice.box); shot("caja-4-bajo")
+        tap(660f, 60f); tap(500f, 60f); press(0, 572f, 251f); drag(0, 572f, 130f); assertEquals("5H", cab.gear); shot("caja-4"); drag(0, 572f, 251f); lift(0)
+        openBoxes(); tap(750f, 320f); shot("modelos-otras"); tap(570f, 140f); assertEquals("EATON 15", cab.choice.model!!.id)
+        repeat(3) { tap(653f, 140f) }; assertEquals("DR3", cab.gear); shot("caja-6"); tap(490f, 300f)
+        openBoxes(); tap(450f, 320f); assertEquals(Choice.FACTORY, cab.choice); assertEquals(Choice.FACTORY, saved)
+        // Un teléfono angosto.
+        size(1280, 720); shot("angosto-caja-5"); cab.choose(Choice(Box.SEQUENTIAL)); shot("angosto-caja-1")
+        cab.choose(Choice(Box.OTHER, Model.OTHERS[6])); shot("angosto-caja-6"); cab.choose(Choice(Box.AUTOMATIC)); shot("angosto-caja-2")
+        v.screen = CabinView.Screen.BOXES; shot("angosto-selector"); v.screen = CabinView.Screen.MODELS; shot("angosto-modelos")
+    }
+    @Test fun `con gas o marcha no abre el selector y lo dice`() {
+        press(0, 868f, 145f); press(1, 126f, 375f); lift(1)
+        assertEquals(CabinView.Screen.CABIN, v.screen); assertEquals(1f, cab.gas, .01f); assertTrue("gas" in v.notice); shot("aviso"); lift(0)
+        press(0, 572f, 251f); drag(0, 572f, 130f); lift(0); tap(126f, 375f)
+        assertEquals(CabinView.Screen.CABIN, v.screen); assertTrue("neutral" in v.notice)
+    }
+    @Test fun `secuencial con gas y volante a la vez`() {
+        cab.choose(Choice(Box.SEQUENTIAL))
+        press(0, 868f, 145f); press(1, 242f, 90f); drag(1, 372f, 220f)
+        press(2, 653f, 206f); drag(2, 653f, 130f); drag(2, 653f, 120f); drag(2, 653f, 206f); drag(2, 653f, 130f); assertEquals("L2", cab.gear)
+        drag(2, 653f, 290f); assertEquals("L1", cab.gear); lift(2); assertEquals(0f, cab.lever.y, 0f)
+        assertEquals(1f, cab.gas, .01f); assertEquals(90f, cab.wheel.angle, .5f); lift(1); lift(0)
+    }
+    @Test fun `mantener N empareja y un toque corto no`() {
+        ShadowChoreographer.setPaused(true) // en pantalla de verdad: sin ella Android no cuenta el tiempo del toque
+        val a = Robolectric.buildActivity(android.app.Activity::class.java).setup().get(); a.setContentView(v); idle(50); size(1830, 824)
+        cab.choose(Choice(Box.SEQUENTIAL)); tap(490f, 300f); idle(1000); assertEquals("", v.notice)
+        press(0, 490f, 300f); idle(700); assertTrue("emparejada" in v.notice); lift(0)
+    }
+    @Test fun `atras sale de la eleccion paso a paso`() {
+        assertFalse(v.back()); openBoxes(); tap(150f, 140f); assertTrue(v.back()); assertEquals(CabinView.Screen.BOXES, v.screen)
+        tap(830f, 30f); assertEquals(CabinView.Screen.CABIN, v.screen)
+    }
+    @Test fun `la app recuerda la caja al abrir`() {
+        ShadowChoreographer.setPaused(true)
+        fun viewOf(a: MainActivity) = (a.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as CabinView
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup()
+        v = viewOf(a.get()); size(1830, 824)
+        openBoxes(); tap(750f, 320f); tap(790f, 140f); a.pause().stop().destroy()
+        assertEquals("6:MAXITORQUE 5", a.get().getSharedPreferences("cabina", 0).getString("caja", null))
+        val b = Robolectric.buildActivity(MainActivity::class.java).setup()
+        v = viewOf(b.get()); size(1830, 824); tap(653f, 280f); b.pause().stop().destroy()
+        assertTrue("no recordó la caja", shownGear() == "R")
+    }
+    private fun shownGear(): String = (CabinView::class.java.getDeclaredField("cab").apply { isAccessible = true }.get(v) as Cab).gear
     @Test fun `la actividad abre y cierra`() {
         ShadowChoreographer.setPaused(true) // los cuadros avanzan a mano; si no, el bucle de dibujo no termina
         ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))

@@ -17,6 +17,7 @@ const glow = 250 * time.Millisecond
 type Panel struct {
 	mu     sync.Mutex
 	state  State
+	box    uint8 // última caja vista: se queda en pantalla aunque el teléfono se pierda
 	until  [32]time.Time
 	phone  string
 	orders chan string // de la ventana al programa: a qué teléfono obedecer
@@ -86,6 +87,7 @@ type View struct {
 	Wheel              int // grados, de -450 a 450
 	Gas, Brake, Clutch int // por ciento
 	Gear               string
+	Box                uint8
 	Slot               int  // casilla de la palanca: botón 1 a 6, o 0 en neutral
 	High, Split        bool // rango alto y splitter H
 	Lit                uint32
@@ -106,6 +108,9 @@ func (p *Panel) set(s State, now time.Time) {
 		}
 	}
 	p.state = s
+	if s.Box != 0 {
+		p.box = s.Box
+	}
 }
 
 func (p *Panel) setPhone(ip string)   { p.mu.Lock(); p.phone = ip; p.mu.Unlock() }
@@ -127,10 +132,25 @@ func (p *Panel) View(now time.Time) View {
 	v := View{
 		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
-		Gear: gear(s.Buttons), Slot: slot(s.Buttons),
-		High: s.Buttons>>6&1 == 1, Split: s.Buttons>>7&1 == 1, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready,
+		Gear: s.Gear, Box: p.box, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready,
 	}
-	for b := 8; b < 30; b++ {
+	if v.Box == 0 {
+		v.Box = eaton18
+	}
+	h := v.Box >= eaton10 && v.Box <= eaton18
+	if h {
+		v.Slot, v.High, v.Split = slot(s.Buttons), s.Buttons>>6&1 == 1, s.Buttons>>7&1 == 1
+	}
+	if v.Gear == "" { // sin teléfono: en las H todo suelto es neutral; en las demás no se sabe
+		v.Gear = "–"
+		if h {
+			v.Gear = gear(s.Buttons)
+		}
+	}
+	for b := range 32 {
+		if h && b < 8 { // la palanca, el rango y el splitter van aparte
+			continue
+		}
 		if s.Buttons>>b&1 == 1 || now.Before(p.until[b]) {
 			v.Lit |= 1 << b
 		}
@@ -163,7 +183,7 @@ func slot(b uint32) int {
 	return 0
 }
 
-// gear arma el nombre de la marcha igual que la app: botón 7 rango alto, 8 splitter H.
+// gear arma el nombre de la marcha de la Eaton 18, que la versión 1 no manda: botón 7 rango alto, 8 splitter H.
 func gear(b uint32) string {
 	half := "L"
 	if b>>7&1 == 1 {

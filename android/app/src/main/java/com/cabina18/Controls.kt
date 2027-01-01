@@ -12,12 +12,15 @@ object Btn {
     const val LIGHTS = 16; const val HIGH = 17; const val HAZARD = 18; const val WIPERS = 19; const val ATTACH = 20
     const val CAMERA = 21; const val MAP = 22; const val ACTIVATE = 23; const val RET_DOWN = 24; const val RET_UP = 25
     const val JAKE_UP = 26; const val JAKE_DOWN = 27; const val CRUISE = 28; const val CRUISE_DOWN = 29; const val CRUISE_UP = 30
+    const val SHIFT_UP = 31; const val SHIFT_DOWN = 32
+    // Las cajas sin H reutilizan botones de la palanca.
+    const val REVERSE = 1; const val NEUTRAL = 2; const val DRIVE = 3
 }
 
 fun bit(button: Int): Int = 1 shl (button - 1)
 
 /** Palanca en H. Coordenadas de 0 a 1 dentro de la placa. */
-class Shifter {
+class Shifter(private val box: Box = Box.EATON18) {
     var x = .5f; private set
     var y = .5f; private set
     var high = false; private set
@@ -29,49 +32,59 @@ class Shifter {
     /** 0 arriba, 1 abajo, -1 neutral. */
     val row get() = if (y < .4f) 0 else if (y > .6f) 1 else -1
 
-    /** Botón de la posición actual; 0 en neutral o en LO con rango alto (sin marcha en la placa). */
-    val slot: Int get() = when {
-        row < 0 -> 0
-        column == 0 -> if (row == 0) Btn.R else if (engagedHigh) 0 else Btn.LO
-        else -> Btn.G1 + (column - 1) * 2 + row
+    /** Botón de la posición actual; 0 en neutral o en una casilla que no existe en rango alto (LO y L). */
+    val slot: Int get() {
+        val b = column * 2 + row + 1
+        return if (row < 0 || b == Btn.LO && engagedHigh && box != Box.EATON10) 0 else b
+    }
+
+    /** La de 13 solo divide de 5 a 8; la de 10 no tiene splitter. */
+    val splitActive get() = when (box) {
+        Box.EATON18 -> true
+        Box.EATON13 -> engagedHigh && slot != Btn.R
+        else -> false
     }
 
     val gear: String get() {
         val name = when (slot) {
             0 -> return "N"
-            Btn.R -> "R·"
-            Btn.LO -> "LO·"
-            else -> "${slot - Btn.G1 + 1 + if (engagedHigh) 4 else 0}"
+            Btn.R -> if (box == Box.EATON18) "R·" else if (engagedHigh) "RH" else "RL"
+            else -> box.cells[slot - 2].let { if (engagedHigh) it.first else it.second } + if (slot == Btn.LO && box == Box.EATON18) "·" else ""
         }
-        return name + if (splitHigh) "H" else "L"
+        return name + if (!splitActive) "" else if (splitHigh) "H" else "L"
     }
 
-    fun toggleRange() { high = !high; if (row < 0) engagedHigh = high }
-    fun toggleSplit() { splitHigh = !splitHigh }
+    fun toggleRange() { high = !high; if (row < 0) engage() }
+    fun toggleSplit() { if (splitActive) splitHigh = !splitHigh }
+
+    private fun engage() {
+        engagedHigh = high
+        if (box == Box.EATON13 && !high) splitHigh = false // en rango bajo queda en L, como el seguro de la perilla real
+    }
 
     fun move(px: Float, py: Float) {
         val cx = px.coerceIn(COLS[0], COLS[2])
         if (abs(py - .5f) < .1f) {
             if (y == .5f) x = cx
             y = .5f
-            engagedHigh = high
+            engage()
             return
         }
         val n = nearest(x)
         if (y == .5f && abs(n - x) > .1f) { x = cx; return }
         x = n
         // Un dedo rápido puede saltar de una marcha a la opuesta sin muestrear el centro.
-        if ((y - .5f) * (py - .5f) < 0) engagedHigh = high
+        if ((y - .5f) * (py - .5f) < 0) engage()
         y = py.coerceIn(TOP, BOTTOM)
     }
 
     fun release() {
         y = if (y < .4f) TOP else if (y > .6f) BOTTOM else .5f
-        if (y == .5f) { x = .5f; engagedHigh = high } else x = nearest(x)
+        if (y == .5f) { x = .5f; engage() } else x = nearest(x)
     }
 
     fun buttons(): Int = (if (slot > 0) bit(slot) else 0) or
-        (if (engagedHigh) bit(Btn.RANGE) else 0) or (if (splitHigh) bit(Btn.SPLIT) else 0)
+        (if (engagedHigh) bit(Btn.RANGE) else 0) or (if (splitHigh && splitActive) bit(Btn.SPLIT) else 0)
 
     private fun nearest(v: Float) = COLS.minByOrNull { abs(it - v) }!!
 
@@ -112,6 +125,14 @@ class Pulses {
 
     fun press(button: Int, times: Int = 1) { pending[button] += times }
     fun clear() { pending.fill(0); clock.fill(0) }
+    val busy get() = pending.any { it > 0 }
+
+    /** Da por entregados los pulsos ya empezados y devuelve los que seguían pisados. */
+    fun finish(): Int {
+        var mask = 0
+        for (b in 1..32) if (clock[b] > 0) { if (clock[b] < ON_MS) mask = mask or bit(b); clock[b] = 0; pending[b]-- }
+        return mask
+    }
 
     fun tick(ms: Int): Int {
         var mask = 0
@@ -129,10 +150,20 @@ class Pulses {
 
 object Packet {
     const val SIZE = 20
+    const val SIZE2 = 25
+    private const val GEAR = 4
     private fun unit(v: Float) = (v.coerceIn(0f, 1f) * 65535).roundToInt().toShort()
 
     fun encode(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int): ByteArray =
         ByteBuffer.allocate(SIZE).put("C18".toByteArray()).put(1).putInt(seq)
             .putShort(unit(.5f + wheelDeg / (2 * Wheel.MAX)))
             .putShort(unit(gas)).putShort(unit(brake)).putShort(unit(clutch)).putInt(buttons).array()
+
+    /** Versión 2: lo mismo más el tipo de caja y la marcha, en 4 letras Latin-1 rellenas con ceros. */
+    fun encode2(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int, box: Int, gear: String): ByteArray {
+        val b = encode(seq, wheelDeg, gas, brake, clutch, buttons).copyOf(SIZE2)
+        b[3] = 2; b[SIZE] = box.toByte()
+        gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, SIZE + 1, 0, minOf(gear.length, GEAR))
+        return b
+    }
 }

@@ -145,7 +145,7 @@ type printPad struct{ last State }
 func (p *printPad) Apply(s State) error {
 	s.Seq = 0
 	if s != p.last {
-		fmt.Printf("volante %5d  gas %5d  freno %5d  embrague %5d  botones %032b\n", s.Wheel, s.Gas, s.Brake, s.Clutch, s.Buttons)
+		fmt.Printf("volante %5d  gas %5d  freno %5d  embrague %5d  caja %d marcha %-4s  botones %032b\n", s.Wheel, s.Gas, s.Brake, s.Clutch, s.Box, s.Gear, s.Buttons)
 	}
 	p.last = s
 	return nil

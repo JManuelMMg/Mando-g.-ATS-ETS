@@ -8,10 +8,11 @@ import (
 )
 
 const (
-	port       = 28460
-	packetSize = 20
-	timeout    = 500 * time.Millisecond
-	ackEvery   = 250 * time.Millisecond
+	port        = 28460
+	packetSize  = 20 // versión 1: la app anterior, siempre Eaton 18
+	packetSize2 = 25 // versión 2: agrega el tipo de caja y la marcha
+	timeout     = 500 * time.Millisecond
+	ackEvery    = 250 * time.Millisecond
 )
 
 // State es lo que manda el teléfono. Los ejes van de 0 a 65535.
@@ -19,17 +20,57 @@ type State struct {
 	Seq                       uint32
 	Wheel, Gas, Brake, Clutch uint16
 	Buttons                   uint32
+	Box                       uint8  // tipo de caja, de 1 a 6; 0 si no se sabe
+	Gear                      string // marcha que muestra el teléfono
 }
+
+// Tipos de caja, los mismos números que Gearbox.kt.
+const (
+	sequential = iota + 1
+	automatic
+	eaton10
+	eaton13
+	eaton18
+	other
+)
 
 // neutral: volante al centro y nada pisado.
 var neutral = State{Wheel: 32768}
 
 func decode(b []byte) (State, error) {
-	if len(b) != packetSize || string(b[:3]) != "C18" || b[3] != 1 {
-		return State{}, errors.New("paquete desconocido")
+	bad := errors.New("paquete desconocido")
+	if len(b) < packetSize || string(b[:3]) != "C18" {
+		return State{}, bad
 	}
 	u := binary.BigEndian
-	return State{u.Uint32(b[4:]), u.Uint16(b[8:]), u.Uint16(b[10:]), u.Uint16(b[12:]), u.Uint16(b[14:]), u.Uint32(b[16:])}, nil
+	s := State{Seq: u.Uint32(b[4:]), Wheel: u.Uint16(b[8:]), Gas: u.Uint16(b[10:]), Brake: u.Uint16(b[12:]), Clutch: u.Uint16(b[14:]), Buttons: u.Uint32(b[16:])}
+	switch {
+	case b[3] == 1 && len(b) == packetSize:
+		s.Box, s.Gear = eaton18, gear(s.Buttons)
+	case b[3] == 2 && len(b) == packetSize2:
+		var ok bool
+		s.Box = b[20]
+		if s.Gear, ok = gearText(b[21:]); !ok || s.Box < sequential || s.Box > other {
+			return State{}, bad
+		}
+	default:
+		return State{}, bad
+	}
+	return s, nil
+}
+
+// gearText lee la marcha: mayúsculas, números y "·" en Latin-1, rellenada con ceros.
+func gearText(b []byte) (string, bool) {
+	text := strings.TrimRight(string(b), "\x00")
+	out := make([]rune, len(text))
+	for i := range len(text) {
+		c := text[i]
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != 0xB7 {
+			return "", false
+		}
+		out[i] = rune(c)
+	}
+	return string(out), len(out) > 0
 }
 
 // Pad es el mando virtual.
