@@ -88,14 +88,27 @@ func (s *scene) zone(x, y, w, h float64, do string) {
 	b.zones = append(b.zones, zone{x, y, x + w, y + h, do})
 }
 
-// shifts son los botones de marcha de las cajas sin H: 1 a 3, 31 y 32.
-const shifts = 7 | 3<<30
+// shifts son los botones de marcha de las cajas sin H.
+var shifts = bits(1, 2, 3, 31, 32)
+
+// cabinButtons son los que se ven en la cabina: los de marcha, el claxon y las direccionales.
+var cabinButtons = shifts.or(bits(9, 11, 12))
+
+// dashState es todo lo que decide cómo se ve el tablero.
+type dashState struct {
+	lit, on    mask
+	full       bool
+	ret, max   uint8
+	page, jake uint8
+	buttons    int
+}
 
 // paint pone la ventana al día y devuelve las filas que cambiaron.
 func (s *scene) paint(v Look) image.Rectangle {
 	type head struct {
 		phone, vjoy, err, only, note string
 		ready, open                  bool
+		buttons                      int
 		phones                       [4]Phone
 	}
 	type list struct {
@@ -109,17 +122,17 @@ func (s *scene) paint(v Look) image.Rectangle {
 		model                           uint8
 		seq                             bool
 		high, split, on                 bool
-		lit                             uint32
+		lit                             mask
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11 | shifts)}
-	var bottom any = v.Lit &^ shifts
+	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons)}
+	var bottom any = dashState{v.Lit.without(shifts), v.On, v.Full, v.Retarder, v.MaxRet, v.Page, v.EngineBrake, v.Buttons}
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
 	} else if v.Open {
 		middle = list{v.Phone, v.IPs, v.Phones}
 	}
 	var dirty image.Rectangle
-	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Phones}, middle, bottom} {
+	for i, want := range [3]any{head{v.Phone, v.VJoy, v.Err, v.Only, v.Note, v.Ready, v.Open, v.Buttons, v.Phones}, middle, bottom} {
 		b := &s.bands[i]
 		if b.shown == want {
 			continue
@@ -151,7 +164,7 @@ func (s *scene) paint(v Look) image.Rectangle {
 	return dirty
 }
 
-func (v Look) lit(b int) bool { return v.Lit>>(b-1)&1 == 1 }
+func (v Look) lit(b int) bool { return v.Lit.has(b) || v.On.has(b) }
 func pick(on bool, a, b uint32) uint32 {
 	if on {
 		return a
@@ -197,6 +210,11 @@ func (s *scene) header(v Look) {
 		vj = map[bool]string{true: "Detenido", false: "Abriendo…"}[v.Err != ""]
 	}
 	chip(450, v.Ready, "MANDO VIRTUAL", vj)
+	if n := maxButtons - v.Buttons; v.Ready && v.Buttons > 0 && n > 0 {
+		s.box(464, 38, 712, 60, 0, 0xFF1A1B1D)
+		s.disc(450, 26, 6, amber)
+		s.text(fmt.Sprintf("FALTAN %d BOTONES: pon 128 en vJoy", n), 466, 49, 17, amber, s.narrow, left)
+	}
 	if v.Err == "" {
 		s.button("CONEXIONES", 715, 13, 180, 46, v.Open, "toggle")
 	}

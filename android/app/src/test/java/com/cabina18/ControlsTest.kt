@@ -41,8 +41,8 @@ class ControlsTest {
     }
     @Test fun `pulsos dobles se distinguen`() {
         val p = Pulses(); p.press(Btn.JAKE_UP, 2)
-        val seen = (1..40).map { p.tick(16) != 0 }
-        assertEquals(2, seen.zipWithNext().count { (a, b) -> a && !b }); assertEquals(0, p.tick(16))
+        val seen = (1..40).map { p.tick(16) != Mask() }
+        assertEquals(2, seen.zipWithNext().count { (a, b) -> a && !b }); assertEquals(Mask(), p.tick(16))
     }
     @Test fun `paquete exacto`() {
         val b = Packet.encode(258, 0f, 1f, 0f, .5f, bit(32) or bit(1))

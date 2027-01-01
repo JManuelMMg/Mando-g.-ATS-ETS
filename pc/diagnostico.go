@@ -27,10 +27,10 @@ type reading struct {
 	Phone  bool
 	Sent   [4]int // X, Y, Z y Rx en por ciento, según el teléfono
 	Win    [4]int // posición de los mismos ejes, según Windows
-	Btn    uint32 // botones según el teléfono
-	WinBtn uint32
-	Pov    int // cruceta según Windows, en centésimas de grado; 65535 es suelta
-	Mouse  int // píxeles que se movió solo el mouse; negativo es hacia arriba
+	Btn    mask   // botones según el teléfono
+	WinBtn uint32 // los primeros 32, que son los que Windows deja leer por aquí
+	Pov    int    // cruceta según Windows, en centésimas de grado; 65535 es suelta
+	Mouse  int    // píxeles que se movió solo el mouse; negativo es hacia arriba
 }
 
 // expected es dónde debe ver Windows cada eje, en por ciento de su recorrido: los pedales
@@ -74,7 +74,7 @@ func conclude(r []reading, f facts) (out []string) {
 					bad = true
 				}
 			}
-			if x.Btn != x.WinBtn {
+			if x.Btn[0] != x.WinBtn {
 				say("FALLA: en el paso %d los botones no coinciden con los que lee Windows.", i+1)
 				bad = true
 			}
@@ -123,7 +123,7 @@ func report(r []reading, f facts) string {
 	for _, l := range conclude(r, f) {
 		b.WriteString("- " + l + "\r\n")
 	}
-	b.WriteString("\r\nPASOS (X volante, Y gas, Z freno, Rx embrague, en %)\r\nEn Windows los pedales salen del centro: suelto es 50 y a fondo 100.\r\n")
+	b.WriteString("\r\nPASOS (X volante, Y gas, Z freno, Rx embrague, en %)\r\nEn Windows los pedales salen del centro: suelto es 50 y a fondo 100. De los botones solo deja leer los primeros 32.\r\n")
 	pov := func(v int) string {
 		if f.Povs == 0 {
 			return "no tiene"
@@ -131,7 +131,7 @@ func report(r []reading, f facts) string {
 		return fmt.Sprint(v)
 	}
 	for i, x := range r {
-		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %032b\r\n   Windows  %v botones %032b\r\n   cruceta %s, mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, x.WinBtn, pov(x.Pov), x.Mouse)
+		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %s\r\n   Windows  %v botones %s\r\n   cruceta %s, mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, mask{x.WinBtn}, pov(x.Pov), x.Mouse)
 	}
 	for _, s := range []struct {
 		name  string

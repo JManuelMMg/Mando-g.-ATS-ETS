@@ -162,7 +162,7 @@ class GearboxTest {
     @Test fun `paquete version 3 exacto`() {
         val b = Packet.encode3(258, 0f, 1f, 0f, .5f, bit(31), 1, 8, true, "L21")
         assertArrayEquals(byteArrayOf(67, 49, 56, 3, 0, 0, 1, 2, -128, 0, -1, -1, 0, 0, -128, 0, 64, 0, 0, 0, 1, 8, 1, 76, 50, 49, 0), b)
-        val f = Cab(Choice(Box.SEQUENTIAL)).frame(16); assertEquals(Packet.SIZE3, f.size); assertEquals(listOf<Byte>(3, 1, 8, 0, 'N'.code.toByte()), listOf(f[3], f[20], f[21], f[22], f[23]))
+        val f = Cab(Choice(Box.SEQUENTIAL)).frame(16); assertEquals(Packet.SIZE4, f.size); assertEquals(listOf<Byte>(4, 1, 8, 0, 'N'.code.toByte()), listOf(f[3], f[48], f[49], f[50], f[55]))
     }
     /** Un paquete real por cada marcha de cada caja y modo; pc/cajas_test.go los lee con PAQUETES. */
     @Test fun `paquetes de todas las marchas para la PC`() {
@@ -176,7 +176,7 @@ class GearboxTest {
                 val c = cab(); if (high) c.shifter.toggleRange(); c.shifter.go(slot); if (split) c.shifter.toggleSplit(); c.put()
             }
         }
-        assertEquals(0, out.size() % Packet.SIZE3)
+        assertEquals(0, out.size() % Packet.SIZE4)
         java.io.File("build/paquetes.bin").apply { parentFile!!.mkdirs(); writeBytes(out.toByteArray()) }
     }
     @Test fun `todas las marchas caben en el paquete`() {

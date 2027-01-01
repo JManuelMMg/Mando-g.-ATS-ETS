@@ -56,7 +56,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         if (ms < 15) return
         last += ms * 1_000_000L
         link.send(cab.frame(ms.coerceAtMost(50)))
-        view.connected = link.connected
+        view.connected = link.connected; view.buttons = link.buttons
         view.invalidate()
     }
 

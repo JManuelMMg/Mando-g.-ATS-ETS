@@ -23,7 +23,7 @@ func pkt2(seq uint32, buttons uint32, box byte, gear string) []byte {
 // Los mismos bytes que comprueba GearboxTest.kt.
 func TestVersion2Bytes(t *testing.T) {
 	s, err := decode([]byte{67, 49, 56, 2, 0, 0, 1, 2, 128, 0, 255, 255, 0, 0, 128, 0, 128, 0, 0, 1, 1, 76, 50, 49, 0})
-	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: 1<<31 | 1, Box: sequential, Gear: "L21"}); err != nil || s != want {
+	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: bits(1, 32), Box: sequential, Gear: "L21"}); err != nil || s != want {
 		t.Fatal(s, err)
 	}
 	if s, err = decode(pkt2(1, 0, 5, "LO·L")); err != nil || s.Gear != "LO·L" {
@@ -50,7 +50,7 @@ func TestVersion2RejectsGarbage(t *testing.T) {
 
 // Una app 1.0 sigue sirviendo y se ve como Eaton 18.
 func TestVersion1IsEaton18(t *testing.T) {
-	s, err := decode(pkt(1, 0, bits(3, 7, 8)))
+	s, err := decode(pkt(1, 0, bits(3, 7, 8)[0]))
 	if err != nil || s.Box != eaton18 || s.Gear != "5H" {
 		t.Fatal(s, err)
 	}
@@ -67,7 +67,7 @@ func TestPanelBoxes(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	p.set(neutral, now)
-	if v = p.View(now.Add(time.Second)); v.Box != sequential || v.Gear != "–" || v.Lit != 0 {
+	if v = p.View(now.Add(time.Second)); v.Box != sequential || v.Gear != "–" || v.Lit != (mask{}) {
 		t.Fatalf("sin teléfono: %+v", v)
 	}
 }
@@ -243,13 +243,13 @@ func TestEveryAppPacket(t *testing.T) {
 		t.Skip("sin PAQUETES")
 	}
 	b, err := os.ReadFile(file)
-	if err != nil || len(b) < 500*packetSize3 || len(b)%packetSize3 != 0 {
+	if err != nil || len(b) < 500*packetSize4 || len(b)%packetSize4 != 0 {
 		t.Fatal(len(b), err)
 	}
-	for ; len(b) > 0; b = b[packetSize3:] {
-		if s, err := decode(b[:packetSize3]); err != nil {
-			t.Errorf("rechazó %v", b[:packetSize3])
-		} else if s.Sequential && s.Buttons&^bits(2, 31, 32) != 0 {
+	for ; len(b) > 0; b = b[packetSize4:] {
+		if s, err := decode(b[:packetSize4]); err != nil {
+			t.Errorf("rechazó %v", b[:packetSize4])
+		} else if s.Sequential && s.Buttons.without(bits(2, 31, 32)) != (mask{}) {
 			t.Errorf("botón de la H en secuencial: %+v", s)
 		}
 	}

@@ -20,6 +20,7 @@ func (f *fake) Apply(s State) error {
 	f.late = f.late || f.released > 0
 	return f.fail
 }
+func (f *fake) Buttons() int   { return 64 }
 func (f *fake) Release() error { f.released++; return nil }
 func (f *fake) last() State    { return f.got[len(f.got)-1] }
 
@@ -35,7 +36,7 @@ func pkt(seq uint32, gas uint16, buttons uint32) []byte {
 // Los mismos bytes que comprueba la prueba de la app.
 func TestMatchesPhoneBytes(t *testing.T) {
 	s, err := decode([]byte{67, 49, 56, 1, 0, 0, 1, 2, 128, 0, 255, 255, 0, 0, 128, 0, 128, 0, 0, 1})
-	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: 1<<31 | 1, Box: eaton18, Gear: "R·L"}); err != nil || s != want {
+	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: bits(1, 32), Box: eaton18, Gear: "R·L"}); err != nil || s != want {
 		t.Fatal(s, err)
 	}
 	if a := axisValues(s); a != [4]uintptr{16385, 32768, 16384, 24576} {
@@ -122,7 +123,7 @@ func TestOverNetwork(t *testing.T) {
 	time.Sleep(750 * time.Millisecond)
 	srv.Close()
 	<-done
-	if f.got[0].Buttons != 4 || f.last() != neutral {
+	if f.got[0].Buttons != bits(3) || f.last() != neutral {
 		t.Fatal(f.got)
 	}
 }

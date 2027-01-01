@@ -44,6 +44,8 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 
 **Protocolo, versión 3 (27 bytes):** los 20 de la versión 1 con el número de versión en 3, tipo de caja u8, modelo u8 (lugar en la lista desde 1; 0 en las cajas sin modelos), modo u8 (0 palanca, 1 secuencial) y marcha en 4 bytes. La PC rechaza el paquete si un campo no vale o si esa marcha no existe en esa caja, modelo y modo. Acepta también las versiones 1 y 2.
 
+**Protocolo, versión 4 (59 bytes):** `C18` y 4; seq u32; los cuatro ejes u16; 128 botones en cuatro u32 (el primero, 1 a 32); 128 luces encendidas en pantalla en otros cuatro; y un byte para cada uno: caja, modelo, modo, nivel del retardador, su máximo, página del tablero (0 a 5) y nivel del freno de motor; al final, la marcha en 4 bytes. Las luces, los niveles y la página son para la ventana: el mando no los usa. La PC confirma con `C18OK` y un byte más, los botones que tiene vJoy (32 a 128); a las versiones 1 a 3 les contesta `C18OK` a secas, como antes.
+
 **Prueba cruzada:** `GearboxTest.kt` escribe `android/app/build/paquetes.bin` con un paquete por marcha de cada caja y modo. `PAQUETES=ruta go test ./...` comprueba que la PC los acepte todos.
 
 ## Ventana de la PC

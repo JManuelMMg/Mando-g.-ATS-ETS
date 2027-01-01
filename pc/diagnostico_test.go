@@ -14,7 +14,7 @@ func good() []reading {
 	r[1].Sent[1], r[2].Sent[2], r[3].Sent[3], r[4].Sent[0], r[4].Btn = 100, 100, 100, 70, bits(3)
 	r[5] = reading{Sent: [4]int{50, 0, 0, 0}}
 	for i := range r {
-		r[i].Win, r[i].WinBtn, r[i].Pov = [4]int{r[i].Sent[0], 50 + r[i].Sent[1]/2, 50 + r[i].Sent[2]/2, 50 + r[i].Sent[3]/2}, r[i].Btn, 65535
+		r[i].Win, r[i].WinBtn, r[i].Pov = [4]int{r[i].Sent[0], 50 + r[i].Sent[1]/2, 50 + r[i].Sent[2]/2, 50 + r[i].Sent[3]/2}, r[i].Btn[0], 65535
 	}
 	return r
 }
@@ -68,6 +68,6 @@ func TestSentIncludesShiftButtons(t *testing.T) {
 	p := &Panel{}
 	p.set(State{Wheel: 32768, Buttons: bits(31, 32)}, time.Now())
 	if _, _, b := p.sent(); b != bits(31, 32) {
-		t.Fatalf("%b", b)
+		t.Fatalf("%s", b)
 	}
 }

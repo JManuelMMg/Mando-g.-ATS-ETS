@@ -131,7 +131,7 @@ La ventana de la PC dibuja la misma placa, con el modelo, el modo y la marcha de
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
 2. Abre **Configure vJoy** desde el menú Inicio. En el dispositivo 1:
    - marca los ejes **X, Y, Z y Rx**;
-   - pon **32** en *Number of Buttons*;
+   - pon **128** en *Number of Buttons* (con 32 a 127 también abre, pero avisa cuántos faltan y la app apaga los controles que no alcanzan);
    - en *POVs*, pon **0** (el programa no usa cruceta);
    - pulsa **Apply**.
 3. Descarga y abre [`Cabina18-PC.exe`](descargas/Cabina18-PC.exe). Windows puede avisar que no conoce el programa, porque no está firmado: *Más información > Ejecutar de todas formas*.

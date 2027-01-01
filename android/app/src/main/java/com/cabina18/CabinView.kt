@@ -19,6 +19,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     var screen = Screen.CABIN
         set(v) { if (field != v) { dropFingers(); field = v; invalidate() } }
     var connected = false
+    /** Botones que tiene vJoy; 0 mientras no se sabe. */
+    var buttons = 0
     /** Caja cuyos modelos se muestran en la pantalla MODELS. */
     private var family = Box.SEQUENTIAL
     /** Aviso corto sobre la pantalla. */

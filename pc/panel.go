@@ -20,7 +20,12 @@ type Panel struct {
 	// Última caja vista: se queda en pantalla aunque el teléfono se pierda.
 	box, model uint8
 	seq        bool
-	until      [32]time.Time
+	full       bool // lo que sigue lo mandó el teléfono; también se queda
+	on         mask
+	ret, max   uint8
+	page, jake uint8
+	until      [maxButtons + 1]time.Time
+	buttons    int // los que tiene el mando; 0 mientras se abre
 	phone      string
 	orders     chan string // de la ventana al programa: a qué teléfono obedecer
 	phones     map[string]found
@@ -94,7 +99,12 @@ type View struct {
 	Sequential         bool
 	Slot               int  // casilla de la palanca: botón 1 a 6, o 0 en neutral
 	High, Split        bool // rango alto y splitter H
-	Lit                uint32
+	Lit                mask
+	Full               bool  // el teléfono dice qué tiene encendido
+	On                 mask  // interruptores encendidos en el teléfono
+	Retarder, MaxRet   uint8 // nivel del retardador y cuántos hay
+	Page, EngineBrake  uint8
+	Buttons            int // botones del mando; 0 si no se sabe
 	Phone              string
 	Phones             [4]Phone
 	VJoy               string
@@ -108,18 +118,19 @@ func (p *Panel) set(s State, now time.Time) {
 	defer p.mu.Unlock()
 	// Los que se sueltan ahora brillan un momento más.
 	for b := range p.until {
-		if (p.state.Buttons|s.Buttons)>>b&1 == 1 {
+		if p.state.Buttons.has(b) || s.Buttons.has(b) {
 			p.until[b] = now.Add(glow)
 		}
 	}
 	p.state = s
 	if s.Box != 0 {
 		p.box, p.model, p.seq = s.Box, s.Model, s.Sequential
+		p.full, p.on, p.ret, p.max, p.page, p.jake = s.Full, s.On, s.Retarder, s.MaxRet, s.Page, s.EngineBrake
 	}
 }
 
 // sent da lo último que se mandó al mando, con los ejes en por ciento.
-func (p *Panel) sent() (phone bool, axes [4]int, buttons uint32) {
+func (p *Panel) sent() (phone bool, axes [4]int, buttons mask) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.state
@@ -131,6 +142,7 @@ func (p *Panel) sent() (phone bool, axes [4]int, buttons uint32) {
 
 func (p *Panel) setPhone(ip string)   { p.mu.Lock(); p.phone = ip; p.mu.Unlock() }
 func (p *Panel) setReady(vjoy string) { p.mu.Lock(); p.vjoy, p.ready = vjoy, true; p.mu.Unlock() }
+func (p *Panel) setButtons(n int)     { p.mu.Lock(); p.buttons = n; p.mu.Unlock() }
 func (p *Panel) fail(err error) {
 	p.mu.Lock()
 	p.err, p.phone, p.vjoy, p.ready = err, "", "", false
@@ -149,13 +161,14 @@ func (p *Panel) View(now time.Time) View {
 		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
 		Gear: s.Gear, Box: p.box, Model: p.model, Sequential: p.seq, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready, Note: p.note,
+		Full: p.full, On: p.on, Retarder: p.ret, MaxRet: p.max, Page: p.page, EngineBrake: p.jake, Buttons: p.buttons,
 	}
 	if v.Box == 0 {
 		v.Box = eaton18
 	}
 	h := isH(v.Box) && !v.Sequential
 	if h {
-		v.Slot, v.High, v.Split = slot(s.Buttons), s.Buttons>>6&1 == 1, s.Buttons>>7&1 == 1
+		v.Slot, v.High, v.Split = slot(s.Buttons), s.Buttons.has(7), s.Buttons.has(8)
 	}
 	if v.Gear == "" { // sin teléfono: en las H todo suelto es neutral; en las demás no se sabe
 		v.Gear = "–"
@@ -163,12 +176,12 @@ func (p *Panel) View(now time.Time) View {
 			v.Gear = gear(s.Buttons)
 		}
 	}
-	for b := range 32 {
-		if h && b < 8 { // la palanca, el rango y el splitter van aparte
+	for b := 1; b <= maxButtons; b++ {
+		if h && b <= 8 { // la palanca, el rango y el splitter van aparte
 			continue
 		}
-		if s.Buttons>>b&1 == 1 || now.Before(p.until[b]) {
-			v.Lit |= 1 << b
+		if s.Buttons.has(b) || now.Before(p.until[b]) {
+			v.Lit.set(b)
 		}
 	}
 	ips := make([]string, 0, len(p.phones))
@@ -190,9 +203,9 @@ func (p *Panel) View(now time.Time) View {
 }
 
 // slot devuelve la casilla de la palanca (botones 1 a 6), o 0 en neutral.
-func slot(b uint32) int {
+func slot(b mask) int {
 	for n := 1; n <= 6; n++ {
-		if b>>(n-1)&1 == 1 {
+		if b.has(n) {
 			return n
 		}
 	}
@@ -200,10 +213,13 @@ func slot(b uint32) int {
 }
 
 // gear arma el nombre de la marcha de la Eaton 18, que la versión 1 no manda: botón 7 rango alto, 8 splitter H.
-func gear(b uint32) string {
-	half := "L"
-	if b>>7&1 == 1 {
+func gear(b mask) string {
+	half, high := "L", 0
+	if b.has(8) {
 		half = "H"
+	}
+	if b.has(7) {
+		high = 4
 	}
 	switch n := slot(b); n {
 	case 0:
@@ -213,7 +229,7 @@ func gear(b uint32) string {
 	case 2:
 		return "LO·" + half
 	default:
-		return fmt.Sprintf("%d%s", n-2+int(b>>6&1)*4, half)
+		return fmt.Sprintf("%d%s", n-2+high, half)
 	}
 }
 

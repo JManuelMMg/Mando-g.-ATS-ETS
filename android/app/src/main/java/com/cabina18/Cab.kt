@@ -113,15 +113,16 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     fun frame(ms: Int): ByteArray {
         wheel.tick(ms / 1000f)
         if (!shiftPulse.busy) shifts.removeFirstOrNull()?.let { shiftPulse.press(it) }
-        return packet(pulses.tick(ms) or shiftPulse.tick(ms))
+        return packet(pulses.tick(ms).add(shiftPulse.tick(ms)))
     }
 
     /** Último paquete antes de pausar. Un pulso a medias ya llegó a la PC: no se repite al volver. */
-    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish() or shiftPulse.finish()) }
+    fun lastFrame(): ByteArray { releaseAll(); return packet(pulses.finish().add(shiftPulse.finish())) }
 
-    private fun packet(pulsed: Int): ByteArray {
-        var b = pulsed or if (choice.box.isH && !sequential) shifter.buttons() else 0
-        held.forEach { b = b or bit(it) }
-        return Packet.encode3(seq++, wheel.angle, gas, brake, clutch, b, choice.box.id, choice.modelNumber, sequential, gear)
+    private fun packet(pressed: Mask): ByteArray {
+        if (choice.box.isH && !sequential) pressed.words[0] = pressed.words[0] or shifter.buttons()
+        held.forEach(pressed::add)
+        val lights = Mask(*on.toIntArray()); if (signal != 0) lights.add(signal)
+        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, lights, choice.box.id, choice.modelNumber, sequential, 0, 0, 0, jake, gear)
     }
 }

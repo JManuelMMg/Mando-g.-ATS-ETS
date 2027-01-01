@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Botones de vJoy (1..32). Ver docs/diseno-y-plan.md. */
+/** Botones de vJoy del 1 al 32. Los demás, hasta el 104, están en Pages.kt. Ver docs/diseno-y-plan.md. */
 object Btn {
     const val R = 1; const val LO = 2; const val G1 = 3; const val G2 = 4; const val G3 = 5; const val G4 = 6
     const val RANGE = 7; const val SPLIT = 8; const val HORN = 9; const val AIR_HORN = 10
@@ -17,7 +17,23 @@ object Btn {
     const val REVERSE = 1; const val NEUTRAL = 2; const val DRIVE = 3
 }
 
+/** Máscara de un botón del 1 al 32, los que usan las palancas. */
 fun bit(button: Int): Int = 1 shl (button - 1)
+
+/** Botones del 1 al 128, cada uno en un bit. */
+class Mask(vararg buttons: Int) {
+    val words = IntArray(SIZE / 32)
+    init { buttons.forEach(::add) }
+    fun add(b: Int) { words[(b - 1) / 32] = words[(b - 1) / 32] or (1 shl (b - 1) % 32) }
+    fun add(o: Mask): Mask { for (i in words.indices) words[i] = words[i] or o.words[i]; return this }
+    operator fun contains(b: Int) = words[(b - 1) / 32] ushr (b - 1) % 32 and 1 == 1
+    val list get() = (1..SIZE).filter { it in this }
+    override fun equals(other: Any?) = other is Mask && words.contentEquals(other.words)
+    override fun hashCode() = words.contentHashCode()
+    override fun toString() = list.toString()
+
+    companion object { const val SIZE = 128 }
+}
 
 /** Palanca en H. Coordenadas de 0 a 1 dentro de la placa. */
 class Shifter(private val box: Box = Box.EATON18) {
@@ -169,25 +185,27 @@ class Wheel {
 
 /** Toques cortos para acciones que el juego alterna. Cuenta tiempo propio para ser comprobable. */
 class Pulses {
-    private val pending = IntArray(33)
-    private val clock = IntArray(33)
+    private val pending = IntArray(Mask.SIZE + 1)
+    private val clock = IntArray(Mask.SIZE + 1)
 
     fun press(button: Int, times: Int = 1) { pending[button] += times }
     fun clear() { pending.fill(0); clock.fill(0) }
+    /** Ese botón tiene un toque en marcha o esperando. */
+    fun has(button: Int) = pending[button] > 0
     val busy get() = pending.any { it > 0 }
 
     /** Da por entregados los pulsos ya empezados y devuelve los que seguían pisados. */
-    fun finish(): Int {
-        var mask = 0
-        for (b in 1..32) if (clock[b] > 0) { if (clock[b] < ON_MS) mask = mask or bit(b); clock[b] = 0; pending[b]-- }
+    fun finish(): Mask {
+        val mask = Mask()
+        for (b in 1..Mask.SIZE) if (clock[b] > 0) { if (clock[b] < ON_MS) mask.add(b); clock[b] = 0; pending[b]-- }
         return mask
     }
 
-    fun tick(ms: Int): Int {
-        var mask = 0
-        for (b in 1..32) {
+    fun tick(ms: Int): Mask {
+        val mask = Mask()
+        for (b in 1..Mask.SIZE) {
             if (pending[b] == 0) continue
-            if (clock[b] < ON_MS) mask = mask or bit(b)
+            if (clock[b] < ON_MS) mask.add(b)
             clock[b] += ms
             if (clock[b] >= ON_MS + OFF_MS) { clock[b] = 0; pending[b]-- }
         }
@@ -201,6 +219,7 @@ object Packet {
     const val SIZE = 20
     const val SIZE2 = 25
     const val SIZE3 = 27
+    const val SIZE4 = 59
     private const val GEAR = 4
     private fun unit(v: Float) = (v.coerceIn(0f, 1f) * 65535).roundToInt().toShort()
 
@@ -217,11 +236,24 @@ object Packet {
         return b
     }
 
-    /** Versión 3, la que usa la app: caja, modelo (desde 1, o 0), modo (1 secuencial) y marcha. */
+    /** Versión 3, la de la app 1.2 a la 1.5: caja, modelo (desde 1, o 0), modo (1 secuencial) y marcha. */
     fun encode3(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int, box: Int, model: Int, sequential: Boolean, gear: String): ByteArray {
         val b = encode(seq, wheelDeg, gas, brake, clutch, buttons).copyOf(SIZE3)
         b[3] = 3; b[SIZE] = box.toByte(); b[SIZE + 1] = model.toByte(); b[SIZE + 2] = if (sequential) 1 else 0
         putGear(b, SIZE + 3, gear)
+        return b
+    }
+    /**
+     * Versión 4, la que usa la app: los 128 botones ([pressed]), lo encendido en pantalla ([on]), caja, modelo, modo,
+     * nivel del retardador y su máximo, página del tablero, nivel del freno de motor y marcha.
+     */
+    fun encode4(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, pressed: Mask, on: Mask, box: Int, model: Int, sequential: Boolean,
+                retarder: Int, maxRetarder: Int, page: Int, jake: Int, gear: String): ByteArray {
+        val b = encode(seq, wheelDeg, gas, brake, clutch, 0).copyOf(SIZE4)
+        b[3] = 4
+        ByteBuffer.wrap(b).apply { position(SIZE - 4); (pressed.words + on.words).forEach(::putInt) }
+        listOf(box, model, if (sequential) 1 else 0, retarder, maxRetarder, page, jake).forEachIndexed { i, v -> b[48 + i] = v.toByte() }
+        putGear(b, 55, gear)
         return b
     }
     private fun putGear(b: ByteArray, at: Int, gear: String) { gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, at, 0, minOf(gear.length, GEAR)) }

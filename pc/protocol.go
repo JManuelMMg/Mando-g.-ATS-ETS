@@ -12,6 +12,7 @@ const (
 	packetSize  = 20 // versión 1: la app anterior, siempre Eaton 18
 	packetSize2 = 25 // versión 2: agrega el tipo de caja y la marcha
 	packetSize3 = 27 // versión 3: agrega el modelo y el modo
+	packetSize4 = 59 // versión 4: 128 botones y lo que tiene encendido el tablero
 	timeout     = 500 * time.Millisecond
 	ackEvery    = 250 * time.Millisecond
 )
@@ -20,11 +21,16 @@ const (
 type State struct {
 	Seq                       uint32
 	Wheel, Gas, Brake, Clutch uint16
-	Buttons                   uint32
+	Buttons                   mask
 	Box                       uint8  // tipo de caja, de 1 a 6; 0 si no se sabe
 	Model                     uint8  // modelo de las cajas 1 y 6, desde 1; 0 si no tiene o no se sabe
 	Sequential                bool   // modo secuencial
 	Gear                      string // marcha que muestra el teléfono
+	// Desde aquí, solo la versión 4; son para la ventana, no para el mando.
+	Full              bool  // el teléfono manda lo que tiene encendido
+	On                mask  // interruptores encendidos en el teléfono
+	Retarder, MaxRet  uint8 // nivel del retardador y cuántos tiene la caja; 0 si no tiene
+	Page, EngineBrake uint8 // página del tablero y nivel del freno de motor
 }
 
 // Tipos de caja, los mismos números que Gearbox.kt.
@@ -46,7 +52,7 @@ func decode(b []byte) (State, error) {
 		return State{}, bad
 	}
 	u := binary.BigEndian
-	s := State{Seq: u.Uint32(b[4:]), Wheel: u.Uint16(b[8:]), Gas: u.Uint16(b[10:]), Brake: u.Uint16(b[12:]), Clutch: u.Uint16(b[14:]), Buttons: u.Uint32(b[16:])}
+	s := State{Seq: u.Uint32(b[4:]), Wheel: u.Uint16(b[8:]), Gas: u.Uint16(b[10:]), Brake: u.Uint16(b[12:]), Clutch: u.Uint16(b[14:]), Buttons: mask{u.Uint32(b[16:])}}
 	switch {
 	case b[3] == 1 && len(b) == packetSize:
 		s.Box, s.Gear = eaton18, gear(s.Buttons)
@@ -57,12 +63,15 @@ func decode(b []byte) (State, error) {
 			return State{}, bad
 		}
 	case b[3] == 3 && len(b) == packetSize3:
-		g, ok := gearText(b[23:])
-		s.Box, s.Model, s.Sequential, s.Gear = b[20], b[21], b[22] == 1, g
-		// Las cajas 1 y 6 llevan modelo; las demás, 0.
-		if !ok || s.Box < sequential || s.Box > other || b[22] > 1 ||
-			(modelOf(s.Box, s.Model) != nil) != (len(models[s.Box]) > 0) || len(models[s.Box]) == 0 && s.Model != 0 ||
-			!validGear(s.Box, s.Model, s.Sequential, s.Gear) {
+		if !s.gearbox(b[20], b[21], b[22], b[23:]) {
+			return State{}, bad
+		}
+	case b[3] == 4 && len(b) == packetSize4:
+		for i := range s.Buttons {
+			s.Buttons[i], s.On[i] = u.Uint32(b[16+4*i:]), u.Uint32(b[32+4*i:])
+		}
+		s.Full, s.Retarder, s.MaxRet, s.Page, s.EngineBrake = true, b[51], b[52], b[53], b[54]
+		if !s.gearbox(b[48], b[49], b[50], b[55:]) || s.Retarder > s.MaxRet || s.MaxRet > 10 || s.Page >= pageCount || s.EngineBrake > 3 {
 			return State{}, bad
 		}
 	default:
@@ -70,6 +79,19 @@ func decode(b []byte) (State, error) {
 	}
 	return s, nil
 }
+
+// gearbox lee la caja, el modelo, el modo y la marcha, y dice si valen juntos.
+func (s *State) gearbox(box, model, mode byte, text []byte) bool {
+	g, ok := gearText(text)
+	s.Box, s.Model, s.Sequential, s.Gear = box, model, mode == 1, g
+	// Las cajas 1 y 6 llevan modelo; las demás, 0.
+	return ok && box >= sequential && box <= other && mode <= 1 &&
+		(modelOf(box, model) != nil) == (len(models[box]) > 0) && (len(models[box]) > 0 || model == 0) &&
+		validGear(box, model, s.Sequential, g)
+}
+
+// pageCount son las páginas del tablero, las mismas de Pages.kt.
+const pageCount = 6
 
 // gearText lee la marcha: mayúsculas, números y "·" en Latin-1, rellenada con ceros.
 func gearText(b []byte) (string, bool) {
@@ -88,6 +110,7 @@ func gearText(b []byte) (string, bool) {
 // Pad es el mando virtual.
 type Pad interface {
 	Apply(State) error
+	Buttons() int   // cuántos botones tiene, de 32 a 128
 	Release() error // deja el mando libre; después no se usa más
 }
 
@@ -95,6 +118,15 @@ type Pad interface {
 func release(p Pad) error {
 	err := p.Apply(neutral)
 	return errors.Join(err, p.Release())
+}
+
+// reply confirma un paquete. A la versión 4 le dice además cuántos botones tiene el mando,
+// para que apague los que no pueden funcionar; las anteriores esperan solo "C18OK".
+func reply(packet []byte, pad Pad) []byte {
+	if len(packet) == packetSize4 {
+		return append([]byte("C18OK"), byte(pad.Buttons()))
+	}
+	return []byte("C18OK")
 }
 
 // Session decide a qué teléfono se obedece y cuándo soltar los controles.
