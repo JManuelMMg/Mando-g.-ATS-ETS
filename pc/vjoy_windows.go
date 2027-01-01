@@ -17,6 +17,7 @@ var axes = []struct {
 }{{0x30, "X"}, {0x31, "Y"}, {0x32, "Z"}, {0x33, "Rx"}}
 
 type vjoy struct {
+	idle                                 [][4]uintptr // lo que no se usa, en reposo: función, valor, dispositivo y control
 	setAxis, setBtn, acquire, relinquish *syscall.LazyProc
 	last                                 State
 	first                                bool
@@ -69,6 +70,7 @@ func openVJoy() (Pad, error) {
 			return nil, err
 		}
 	}
+	v.findIdle(d)
 	return v, v.Apply(neutral)
 }
 
@@ -92,6 +94,11 @@ func (v *vjoy) Apply(s State) error {
 		r, _, _ := p.Call(a, b, c)
 		ok = ok && int32(r) != 0
 	}
+	if v.first {
+		for _, c := range v.idle {
+			syscall.SyscallN(c[0], c[1], c[2], c[3])
+		}
+	}
 	for i, a := range axes {
 		if v.first || now[i] != old[i] {
 			set(v.setAxis, now[i], device, a.id)
@@ -109,6 +116,34 @@ func (v *vjoy) Apply(s State) error {
 		v.first = true
 	}
 	return nil
+}
+
+// findIdle prepara el reposo de lo que este programa no usa. vJoy manda el mando entero
+// en cada cambio; si no se fijan, la cruceta puede quedar en 0, que es "arriba", y los
+// ejes libres en un extremo. El juego lo toma como una palanca siempre empujada.
+func (v *vjoy) findIdle(d *syscall.LazyDLL) {
+	count := func(name string, a ...uintptr) int32 {
+		p := d.NewProc(name)
+		if p.Find() != nil {
+			return 0
+		}
+		r, _, _ := p.Call(a...)
+		return int32(r)
+	}
+	for _, id := range []uintptr{0x34, 0x35, 0x36, 0x37} { // Ry, Rz y los dos deslizadores
+		if count("GetVJDAxisExist", device, id) > 0 {
+			v.idle = append(v.idle, [4]uintptr{v.setAxis.Addr(), 16385, device, id})
+		}
+	}
+	for _, k := range [][2]string{{"GetVJDContPovNumber", "SetContPov"}, {"GetVJDDiscPovNumber", "SetDiscPov"}} {
+		set := d.NewProc(k[1])
+		if set.Find() != nil {
+			continue
+		}
+		for n := int32(1); n <= min(count(k[0], device), 4); n++ {
+			v.idle = append(v.idle, [4]uintptr{set.Addr(), 0xFFFFFFFF, device, uintptr(n)}) // -1: suelta
+		}
+	}
 }
 
 // Release libera el dispositivo, si la DLL sabe hacerlo.

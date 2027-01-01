@@ -46,11 +46,14 @@ func TestScene(t *testing.T) {
 	for _, c := range []struct {
 		x, y float64
 		do   string
-	}{{380, 160, "drop"}, {380, 222, "pick:192.168.44.1"}, {140, headH + 346, "search"}, {800, headH + 120, "wifi"}, {775, headH + 345, "bluetooth"}, {600, 300, ""}} {
+	}{{380, 160, "drop"}, {380, 222, "pick:192.168.44.1"}, {140, headH + 346, "search"}, {350, headH + 346, "diagnose"}, {800, headH + 120, "wifi"}, {775, headH + 345, "bluetooth"}, {600, 300, ""}} {
 		if d := click(c.x, c.y); d != c.do {
 			t.Errorf("clic en %v,%v: %q, esperaba %q", c.x, c.y, d, c.do)
 		}
 	}
+	n := demo()
+	n.Note = "4 de 4 · " + steps[3].ask + " · 4"
+	save("diagnostico", n)
 	save("vacio", Look{View: (&Panel{}).View(time.Now()), Open: true})
 	if r := s.paint(Look{View: (&Panel{}).View(time.Now()), Open: true}); !r.Empty() {
 		t.Error("repintó sin cambios", r)

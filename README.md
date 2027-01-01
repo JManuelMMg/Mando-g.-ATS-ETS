@@ -75,6 +75,7 @@ La ventana de la PC dibuja la misma caja. De las secuenciales muestra el tipo y 
 2. Abre **Configure vJoy** desde el menú Inicio. En el dispositivo 1:
    - marca los ejes **X, Y, Z y Rx**;
    - pon **32** en *Number of Buttons*;
+   - en *POVs*, pon **0** (el programa no usa cruceta);
    - pulsa **Apply**.
 3. Descarga y abre [`Cabina18-PC.exe`](descargas/Cabina18-PC.exe). Windows puede avisar que no conoce el programa, porque no está firmado: *Más información > Ejecutar de todas formas*.
 4. Cuando el firewall pregunte, permite **redes privadas**.
@@ -145,6 +146,8 @@ Estos son iguales en todas las cajas:
 ## Si algo falla
 - **El punto sigue rojo después de actualizar:** casi siempre es que el `.exe` es el viejo. Ciérralo y abre el nuevo.
 - **La marcha del teléfono no es la del camión (cajas 1 y 6):** mantén pulsado N.
+- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Hazlo con el juego cerrado o en pausa: al final el programa deja los pedales a la mitad unos segundos. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
+- **El gas queda a fondo en ATS aunque lo sueltes:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *normal*, no *invertido* ni *centrado*.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.
