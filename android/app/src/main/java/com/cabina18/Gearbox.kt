@@ -43,33 +43,43 @@ class Model(val brand: String, val number: String, val forward: List<String>, va
     val short get() = if (this in AUTOMATICS) number.substringBefore(" (").split(" ").last { w -> w.any { it.isDigit() } } else number
     /** En modo PALANCA se maneja con una H de varios rangos; las demás de subir y bajar enseñan todas sus marchas. */
     val lever get() = brand == "RAIDEN" || brand == "EATON" || brand == "FULLER"
-    /** Las Raiden en H van como la Eaton 18: cada casilla lleva pares de marchas que divide el splitter, y el rango es LO o HI. */
-    val splits get() = brand == "RAIDEN"
-    /** Pares de marchas del rango LO; los demás van en HI. Con tres pares no hace falta rango. */
-    private val pairs = (forward.size + 1) / 2
-    private val lows = if (pairs > 3) (pairs + 1) / 2 else pairs
-    val ranges = if (!splits) groups.size else if (pairs > 3) 2 else 1
+    /** Las Raiden y las Eaton 9, 11 y 15 en H van como la Eaton 18: cada casilla lleva pares de marchas que divide el splitter, y el rango es LO o HI. */
+    val splits = brand == "RAIDEN" || brand == "EATON" && number in listOf("9", "11", "15")
+    /**
+     * Pares de marchas (con el splitter en L y en H) de cada casilla, por rango; null si ahí no hay. Con tres pares no hace falta rango.
+     * Las Raiden van mitad y mitad; en las Eaton, HI son sus ALTAS y quedan sobre las últimas casillas. La que sobra de un número impar va sola.
+     */
+    private val pairs: List<List<Pair<Int, Int>?>> = if (!splits) emptyList() else {
+        val n = forward.size; val half = (n + 1) / 2; val raiden = brand == "RAIDEN"
+        val low = if (!raiden) n - groups.last().second else if (half > 3) (half + 1) / 2 * 2 else n
+        val odd = if (!raiden && low % 2 == 1) 1 else 0
+        val lo = (if (odd == 1) listOf(1 to 1) else emptyList()) + (1 + odd..low step 2).map { it to minOf(it + 1, low) }
+        val hi = (low + 1..n step 2).map { it to minOf(it + 1, n) }; val gap = List(lo.size - hi.size) { null }
+        if (hi.isEmpty()) listOf(lo) else listOf(lo, if (raiden) hi + gap else gap + hi)
+    }
+    val ranges = if (splits) pairs.size else groups.size
     /** Casillas de reversa en la H: dos solo si no hay rango ni splitter que elija entre RL y RH. */
     private val backs = if (ranges == 1 && !splits) reverse.size else 1
-    private val most = if (splits) lows else groups.maxOf { it.second }
+    private val most = if (splits) pairs[0].size else groups.maxOf { it.second }
     /** Casillas de la H, contando la reversa. */
     val slots = backs + most
     /** Marcha de la casilla [slot] (desde 1) en [range], con el splitter en H si [high]: positivo adelante, negativo reversa, 0 si no hay. */
     fun at(slot: Int, range: Int, high: Boolean = false): Int {
-        if (slot <= backs) return if (backs == 2) slot - 3 else -(minOf(if (ranges == 1 && high) 1 else range, reverse.size - 1) + 1)
-        if (splits) {
-            val pair = slot - backs - 1
-            // La última de un número impar no tiene par: queda la misma en L y en H.
-            return if (pair !in 0 until (if (range == 0) lows else pairs - lows)) 0 else minOf((pair + range * lows) * 2 + (if (high) 2 else 1), forward.size)
+        if (slot <= backs) {
+            if (backs == 2) return slot - 3
+            // Con tres reversas, LO da las dos lentas según el splitter y HI la rápida.
+            val i = if (splits && reverse.size == 3) (if (range > 0) 2 else if (high) 1 else 0) else if (ranges == 1 && high) 1 else range
+            return -(minOf(i, reverse.size - 1) + 1)
         }
+        if (splits) return pairs[range].getOrNull(slot - backs - 1)?.let { if (high) it.second else it.first } ?: 0
         val count = groups[range].second
-        // En la Eaton 9 las altas quedan sobre 1 a 4, como en la calcomanía: la 5 comparte casilla con la 1.
+        // En la Eaton 8LL las altas quedan sobre 1 a 4: la 5 comparte casilla con la 1.
         val i = slot - backs - if (brand == "EATON" && range > 0) most - count else 0
         return if (i !in 1..count) 0 else groups.take(range).sumOf { it.second } + i
     }
     /** Lo escrito en una casilla, de arriba abajo; "" donde un rango no tiene marcha. */
     fun labels(slot: Int, high: Boolean = false): List<String> =
-        if (slot <= backs && backs == 1 && ranges > 1) reverse.reversed()
+        if (slot <= backs && backs == 1 && ranges > 1 && !(splits && reverse.size == 3)) reverse.reversed()
         else (0 until ranges).reversed().map { at(slot, it, high).let { n -> if (n == 0) "" else if (n > 0) forward[n - 1] else reverse[-n - 1] } }
 
     companion object {

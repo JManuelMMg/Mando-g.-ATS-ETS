@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Botones de vJoy del 1 al 32. Los demás, hasta el 104, están en Pages.kt. Ver docs/diseno-y-plan.md. */
+/** Botones de vJoy del 1 al 32. Los demás, hasta el 122, están en Pages.kt. Ver docs/diseno-y-plan.md. */
 object Btn {
     const val R = 1; const val LO = 2; const val G1 = 3; const val G2 = 4; const val G3 = 5; const val G4 = 6
     const val RANGE = 7; const val SPLIT = 8; const val HORN = 9; const val AIR_HORN = 10
@@ -165,8 +165,16 @@ class RangeShifter(private val model: Model) {
     companion object { const val TOP = .42f; const val BOTTOM = .58f }
 }
 
-/** Volante: suma giros del dedo y vuelve solo al centro. */
-class Wheel {
+/** Volante: suma giros del dedo y vuelve solo al centro. [turn]: grados de tope a tope. [fast]: regreso RÁPIDO. */
+class Wheel(turn: Int = TURNS[1], fast: Boolean = false) {
+    var turn = turn.takeIf { it in TURNS } ?: TURNS[1]; private set
+    var fast = fast; private set
+    /** Grados hasta el tope de cada lado: ahí el eje va al 100 %. */
+    val lock get() = turn / 2f
+    val speed get() = if (fast) FAST else NORMAL
+    /** Suelto y en el centro: solo así se cambian sus ajustes. */
+    val resting get() = last == null && angle == 0f
+    fun set(turn: Int = this.turn, fast: Boolean = this.fast): Boolean { if (!resting || turn !in TURNS) return false; this.turn = turn; this.fast = fast; return true }
     var angle = 0f; private set
     private var last: Float? = null
 
@@ -176,16 +184,21 @@ class Wheel {
         var d = deg - l
         if (d > 180) d -= 360 else if (d < -180) d += 360
         last = deg
-        angle = (angle + d).coerceIn(-MAX, MAX)
+        angle = (angle + d).coerceIn(-lock, lock)
     }
     fun release() { last = null }
     fun tick(seconds: Float) {
         if (last != null || angle == 0f) return
-        val step = RETURN_SPEED * seconds
+        val step = speed * seconds
         angle = if (abs(angle) <= step) 0f else angle - step * (if (angle > 0) 1 else -1)
     }
 
-    companion object { const val MAX = 450f; const val RETURN_SPEED = 1200f }
+    companion object {
+        /** Giros que se pueden elegir; de fábrica, el segundo. */
+        val TURNS = listOf(360, 540, 720, 900)
+        /** Regreso al centro, en grados por segundo. */
+        const val NORMAL = 700f; const val FAST = 1200f
+    }
 }
 
 /** Toques cortos para acciones que el juego alterna. Cuenta tiempo propio para ser comprobable. */
@@ -225,12 +238,13 @@ object Packet {
     const val SIZE2 = 25
     const val SIZE3 = 27
     const val SIZE4 = 59
+    const val SIZE5 = 61
     private const val GEAR = 4
     private fun unit(v: Float) = (v.coerceIn(0f, 1f) * 65535).roundToInt().toShort()
 
-    fun encode(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int): ByteArray =
+    fun encode(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, buttons: Int, lock: Float = 450f): ByteArray =
         ByteBuffer.allocate(SIZE).put("C18".toByteArray()).put(1).putInt(seq)
-            .putShort(unit(.5f + wheelDeg / (2 * Wheel.MAX)))
+            .putShort(unit(.5f + wheelDeg / (2 * lock)))
             .putShort(unit(gas)).putShort(unit(brake)).putShort(unit(clutch)).putInt(buttons).array()
 
     /** Versión 2, la de la app 1.1: lo mismo más el tipo de caja y la marcha, en 4 letras Latin-1 rellenas con ceros. */
@@ -249,18 +263,20 @@ object Packet {
         return b
     }
     /**
-     * Versión 4, la que usa la app: los 128 botones ([pressed]), lo encendido en pantalla ([on]), caja, modelo, modo,
+     * Versión 4, la de la app 1.6 a la 1.9: los 128 botones ([pressed]), lo encendido en pantalla ([on]), caja, modelo, modo,
      * nivel del retardador y su máximo, página del tablero, nivel del freno de motor y marcha.
      */
     fun encode4(seq: Int, wheelDeg: Float, gas: Float, brake: Float, clutch: Float, pressed: Mask, on: Mask, box: Int, model: Int, sequential: Boolean,
-                retarder: Int, maxRetarder: Int, page: Int, jake: Int, gear: String): ByteArray {
-        val b = encode(seq, wheelDeg, gas, brake, clutch, 0).copyOf(SIZE4)
+                retarder: Int, maxRetarder: Int, page: Int, jake: Int, gear: String, lock: Float = 450f): ByteArray {
+        val b = encode(seq, wheelDeg, gas, brake, clutch, 0, lock).copyOf(SIZE4)
         b[3] = 4
         ByteBuffer.wrap(b).apply { position(SIZE - 4); (pressed.words + on.words).forEach(::putInt) }
         listOf(box, model, if (sequential) 1 else 0, retarder, maxRetarder, page, jake).forEachIndexed { i, v -> b[48 + i] = v.toByte() }
         putGear(b, 55, gear)
         return b
     }
+    /** Versión 5, la que usa la app: la 4 más el giro del volante, en decenas de grados, y si el regreso es RÁPIDO. */
+    fun encode5(v4: ByteArray, turn: Int, fast: Boolean) = v4.copyOf(SIZE5).also { it[3] = 5; it[SIZE4] = (turn / 10).toByte(); it[SIZE4 + 1] = if (fast) 1 else 0 }
     private fun putGear(b: ByteArray, at: Int, gear: String) { gear.toByteArray(Charsets.ISO_8859_1).copyInto(b, at, 0, minOf(gear.length, GEAR)) }
 }
 

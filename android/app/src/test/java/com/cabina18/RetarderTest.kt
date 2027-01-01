@@ -80,10 +80,8 @@ class RetarderTest {
         val c = Cab(raiden21); show(c); val w = 321f / 6
         for (n in listOf(3, 0, 5)) { tap(414 + (n + .5f) * w, 365f); assertEquals(n, c.retarder); assertEquals(listOf(45 + n), presses(c)) }
         tap(711f, 280f); assertEquals(4, c.retarder); tap(711f, 70f); assertEquals(5, c.retarder); assertEquals(listOf(24, 25), presses(c)); assertEquals("N", c.gear)
-        // El tablero comparte el nivel, en la principal y en FRENOS Y EJES.
-        v.screen = CabinView.Screen.DASH; c.page = Page.MAIN; Page.MAIN.place(2, 2).let { tap(it[0] + 40, it[1] + 50) }; assertEquals(4, c.retarder); assertEquals(listOf(24), presses(c))
-        tap(499.4f + 170 * 2.5f / 6, 185f); assertEquals(2, c.retarder); assertEquals(listOf(47), presses(c)); shot("main-retardador"); tap(499.4f + 170 * 4.5f / 6, 185f); presses(c)
-        c.page = Page.BRAKES; tap(187f, 200f); assertEquals(5, c.retarder); tap(36f, 124f); assertEquals(0, c.retarder); tap(137f, 124f); assertEquals(3, c.retarder); assertEquals(48, presses(c).last())
+        // El tablero comparte el nivel, en FRENOS Y EJES.
+        v.screen = CabinView.Screen.DASH; c.page = Page.BRAKES; tap(60f, 200f); assertEquals(4, c.retarder); assertEquals(listOf(24), presses(c)); tap(187f, 200f); assertEquals(5, c.retarder); tap(36f, 124f); assertEquals(0, c.retarder); tap(137f, 124f); assertEquals(3, c.retarder); assertEquals(48, presses(c).last())
         shot("brakes-retardador"); size(1280, 720); shot("angosto-brakes-retardador")
     }
     @Test fun `con seis y diez niveles se acierta a cada barra`() {
@@ -96,8 +94,9 @@ class RetarderTest {
     }
     @Test fun `sin retardador no hay barras y el tablero sigue mandando 24 y 25 mantenidos`() {
         val c = Cab(Choice.FACTORY); show(c); v.screen = CabinView.Screen.DASH
-        for ((i, b) in listOf(2 to 24, 3 to 25)) { val p = Page.MAIN.place(2, i); v.onTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, (p[0] + 40) * 2, (p[1] + 50) * 2, 0)); assertEquals(listOf(b), pressed(c.frame(900))); v.dropFingers(); assertEquals(emptyList<Int>(), pressed(c.frame(16))) }
-        assertEquals(0, c.retarder); c.page = Page.BRAKES; shot("brakes-sin")
+        c.page = Page.BRAKES
+        for ((x, b) in listOf(60f to 24, 187f to 25)) { v.onTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x * 2, 400f, 0)); assertEquals(listOf(b), pressed(c.frame(900))); v.dropFingers(); assertEquals(emptyList<Int>(), pressed(c.frame(16))) }
+        assertEquals(0, c.retarder); shot("brakes-sin")
     }
     @Test fun `con pocos botones en vJoy las barras se apagan pero mas y menos sirven`() {
         val c = Cab(raiden21); show(c); c.buttons = 32; tap(600f, 365f); assertEquals(0, c.retarder); assertTrue("128" in v.notice)

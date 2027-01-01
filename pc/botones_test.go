@@ -35,6 +35,79 @@ func TestVersion4Bytes(t *testing.T) {
 	}
 }
 
+// pkt5 es la versión 5, con el giro en grados y el regreso.
+func pkt5(wheel uint16, turn int, fast byte) []byte {
+	b := append(pkt4(1, mask{}, mask{}), byte(turn/10), fast)
+	b[3] = 5
+	binary.BigEndian.PutUint16(b[8:], wheel)
+	return b
+}
+
+// La ventana dibuja los grados del giro elegido, y 900 con las apps anteriores.
+func TestWheelTurn(t *testing.T) {
+	view := func(b []byte) View {
+		s, err := decode(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := &Panel{}
+		p.set(pad5(t), time.Now()) // antes habló una app nueva con otro giro
+		p.set(s, time.Now())
+		return p.View(time.Now())
+	}
+	for _, turn := range []int{360, 540, 720, 900} {
+		for wheel, want := range map[uint16]int{0: -turn / 2, 32768: 0, 65535: turn / 2, 49151: turn / 4} {
+			for fast := range byte(2) {
+				if v := view(pkt5(wheel, turn, fast)); v.Wheel != want || v.Turn != turn || !v.Turned || v.Fast != (fast == 1) {
+					t.Errorf("giro %d, eje %d: %d %+v", turn, wheel, v.Wheel, v.Turn)
+				}
+			}
+		}
+	}
+	old := map[string][]byte{"1": pkt(1, 0, 0), "2": append(pkt(1, 0, 0), 5, 'N', 0, 0, 0), "3": append(pkt(1, 0, 0), 5, 0, 0, 'N', 0, 0, 0), "4": pkt4(1, mask{}, mask{})}
+	for name, b := range old {
+		b[3] = name[0] - '0'
+		for wheel, want := range map[uint16]int{0: -450, 32768: 0, 65535: 450} {
+			binary.BigEndian.PutUint16(b[8:], wheel)
+			if v := view(b); v.Wheel != want || v.Turn != 900 || v.Turned {
+				t.Errorf("versión %s, eje %d: %d", name, wheel, v.Wheel)
+			}
+		}
+	}
+	for name, b := range map[string][]byte{"giro 450": pkt5(0, 450, 0), "giro 0": pkt5(0, 0, 0), "regreso 2": pkt5(0, 540, 2), "corto": pkt5(0, 540, 0)[:60], "largo": append(pkt5(0, 540, 0), 0), "versión 4 larga": append(pkt4(1, mask{}, mask{}), 54, 0)} {
+		if _, err := decode(b); err == nil {
+			t.Error("aceptó", name)
+		}
+	}
+}
+
+func pad5(t *testing.T) State {
+	s, err := decode(pkt5(0, 360, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// Sin señal, el volante va al centro de inmediato, desde cualquier tope y giro.
+func TestWheelCentersWithoutSignal(t *testing.T) {
+	for _, turn := range []int{360, 540, 720, 900} {
+		for _, wheel := range []uint16{0, 65535} {
+			pad, now := &fake{}, time.Now()
+			s := Session{pad: pad}
+			if ack, _ := s.Packet("a:1", pkt5(wheel, turn, 0), now); !ack || pad.last().Wheel != wheel {
+				t.Fatal("no llegó", turn, wheel)
+			}
+			if lost, _ := s.Tick(now.Add(timeout - time.Millisecond)); lost || pad.last().Wheel != wheel {
+				t.Error("soltó antes de 500 ms")
+			}
+			if lost, _ := s.Tick(now.Add(timeout)); !lost || pad.last() != neutral {
+				t.Error("no centró", turn, pad.last().Wheel)
+			}
+		}
+	}
+}
+
 // Cada botón, del 1 al 128, llega solo y con su número.
 func TestEveryButtonArrives(t *testing.T) {
 	for b := 1; b <= maxButtons; b++ {

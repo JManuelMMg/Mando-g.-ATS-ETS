@@ -43,17 +43,13 @@ func (s *scene) dash(v Look) {
 		s.rocker(v, control{38, "BAJAR\nUN NIVEL", "rm", tap}, 20, 241, 98, 102)
 		s.rocker(v, control{19, "SIGUIENTE\nNIVEL", "limpia", tap}, 122, 241, 98, 102)
 	}
+	if n == pageGame {
+		s.wheelSettings(v)
+	}
 	for r, row := range p.rows {
 		for i, k := range row {
 			x, y, w, h := p.place(n, r, i)
-			switch {
-			case k.button == 39:
-				s.strobes(v, x, y, w, h)
-			case k.button == 16 && v.Full:
-				s.lights(v, x, y, w, h)
-			default:
-				s.rocker(v, k, x, y, w, h)
-			}
+			s.rocker(v, k, x, y, w, h)
 		}
 	}
 	s.box(0, tabsY, sceneW, screenH, 0, ink)
@@ -112,12 +108,8 @@ func (s *scene) strobes(v Look, x, y, w, h float64) {
 	}
 	s.frame(x, y, x+w, y+h, 14, 2.5, pick(off, grey, amber))
 	col := pick(off, grey, pick(on, ink, amber))
-	size, letter, at := 38., 17., .74
-	if w > 120 {
-		size, letter, at = 104, 34, .68
-	}
-	s.tinted("ic_estrobo.png", x+w/2-size/2, y+h*.42-size/2, size, size, col)
-	s.text("ESTROBOS", x+w/2, y+h*at, letter, col, s.narrow, center)
+	s.tinted("ic_estrobo.png", x+w/2-52, y+h*.42-52, 104, 104, col)
+	s.text("ESTROBOS", x+w/2, y+h*.68, 34, col, s.narrow, center)
 }
 
 // wipers es el nivel del limpiaparabrisas, lo último que se tocó.
@@ -218,14 +210,15 @@ func (s *scene) beam(v Look) {
 	if now == 2 && v.On.has(17) {
 		now = 3
 	}
-	s.tinted(map[bool]string{true: "ic_altas.png", false: "ic_luces.png"}[now == 3], x-15, 17, 30, 30, pick(now > 0 && !off, amber, cream))
+	s.tinted(map[bool]string{true: "ic_altas.png", false: "ic_luces.png"}[now == 3], x-15, 17, 30, 30, pick(now > 0, amber, cream))
 	s.text("LUCES", x, 60, 20, cream, s.narrow, center)
 	for i, name := range beams {
 		sin, cos := math.Sincos(angles[i] * math.Pi / 180)
-		px, py, on := x+sin*86, y-cos*88, i == now && !off && v.Full
+		dead := off && i < 3 // sin el botón 42 quedan ALTAS (17) y el centro (16)
+		px, py, on := x+sin*86, y-cos*88, !dead && v.Full && (i == now || off && v.On.has(17))
 		s.box(px-36, py-19, px+36, py+19, 9, pick(on, amber, 0xFF2B2C2F))
-		s.frame(px-36, py-19, px+36, py+19, 9, 1.5, pick(off, grey, pick(on, amber, chrome)))
-		s.text(name, px, py, 18, pick(off, grey, pick(on, ink, cream)), s.narrow, center)
+		s.frame(px-36, py-19, px+36, py+19, 9, 1.5, pick(dead, grey, pick(on, amber, chrome)))
+		s.text(name, px, py, 18, pick(dead, grey, pick(on, ink, cream)), s.narrow, center)
 	}
 	s.knobAt(x, y, 44, angles[now])
 	if v.Full {
@@ -233,22 +226,31 @@ func (s *scene) beam(v Look) {
 		if now == 0 {
 			name = "APAGADAS"
 		}
-		s.text(name, x, 304, 32, pick(off, grey, pick(now > 0, amber, dim)), s.narrow, center)
+		s.text(name, x, 290, 32, pick(now > 0, amber, dim), s.narrow, center)
 	}
+	s.text("TOCA EL CENTRO: SIGUIENTE LUZ", x, 326, 16, dim, s.narrow, center)
 }
 
-// lights es el LUCES de la principal: una perilla chica con su estado.
-func (s *scene) lights(v Look, x, y, w, h float64) {
-	s.box(x+1, y+5, x+w-1, y+h+5, 14, 0x90000000)
-	s.wide(map[bool]string{true: "rocker_on.webp", false: "rocker_off.webp"}[v.lit(16)], x, y, w, h)
-	now := v.lights()
-	s.knobAt(x+w/2, y+h*.4, 19, -60+float64(now)*60)
-	name := beams[now]
-	if now == 0 {
-		name = "APAGADAS"
+// wheelSettings son los ajustes del volante, en JUEGO. Una app anterior no los dice.
+func (s *scene) wheelSettings(v Look) {
+	s.metal(12, 124, 182, 351)
+	s.text("GIRO DEL VOLANTE", 97, 146, 18, cream, s.narrow, center)
+	for i, n := range turns {
+		s.key(22+float64(i%2)*77, 166+float64(i/2)*62, 73, 52, fmt.Sprint(n, "°"), 20, v.Turned && int(n) == v.Turn)
 	}
-	s.text("LUCES", x+w/2, y+h*.67, 15.5, cream, s.narrow, center)
-	s.text(name, x+w/2, y+h*.83, 15.5, pick(now > 0, amber, dim), s.narrow, center)
+	s.metal(733, 124, 903, 351)
+	s.text("REGRESO AL CENTRO", 818, 146, 18, cream, s.narrow, center)
+	speed := "700° POR SEGUNDO"
+	if v.Fast {
+		speed = "1200° POR SEGUNDO"
+	}
+	for i, name := range [2]string{"NORMAL", "RÁPIDO"} {
+		s.key(743, 166+float64(i)*62, 150, 52, name, 20, v.Turned && v.Fast == (i == 1))
+	}
+	if v.Turned {
+		s.text(fmt.Sprint(v.Turn/2, "° POR LADO"), 97, 318, 18, amber, s.narrow, center)
+		s.text(speed, 818, 318, 18, amber, s.narrow, center)
+	}
 }
 
 // retarderPanel es el retardador en FRENOS Y EJES, con el mismo nivel que la placa, y el freno de motor.
@@ -273,19 +275,6 @@ func (s *scene) retarderPanel(v Look) {
 func (s *scene) mainPage(v Look) {
 	s.valve(v, 3, "FRENO DE PARQUEO", "park.webp", 13)
 	s.valve(v, 179, "AIRE DEL REMOLQUE", "trail.webp", 14)
-	s.metal(488.8, 7, 680, 117)
-	s.metal(488.8, 124, 680, 234)
-	s.head(v, "LIMPIAPARABRISAS", 499, 670, 30, v.wipers(), v.missing(33))
-	s.slide(499.4, 170, 68, v.wipers(), 4, v.missing(33))
-	if v.MaxRet > 0 {
-		s.head(v, "RETARDADOR", 499, 670, 147, int(v.Retarder), false)
-		s.slide(499.4, 170, 185, int(v.Retarder), int(v.MaxRet), v.missing(45))
-	} else {
-		s.text("RETARDADOR", 584.4, 161, 16, cream, s.narrow, center)
-		if v.Full {
-			s.text("LA CAJA NO LLEVA", 584.4, 190, 18, dim, s.narrow, center)
-		}
-	}
 	s.shadow(762, 90, 68)
 	s.pic(map[bool]string{true: "motor_on.webp", false: "motor_off.webp"}[v.lit(15)], 704, 27, 116, 116)
 	s.text("MOTOR", 762, 85, 20, white, s.narrow, center)
@@ -297,21 +286,24 @@ func (s *scene) mainPage(v Look) {
 	default:
 		s.text("APAGADO", 861, 85, 17, cream, s.narrow, center)
 	}
-	s.head(v, "FRENO DE MOTOR", 702, 892, 184, int(v.EngineBrake), false)
-	if v.Full {
-		s.slide(700, 194, 215, int(v.EngineBrake), 3, false)
-	} else {
-		s.key(702, 200, 92, 44, "−", 26, v.lit(27))
-		s.key(800, 200, 92, 44, "+", 26, v.lit(26))
-	}
-	s.text("CRUCERO", 702, 281, 16, cream, s.narrow, left)
-	s.key(702, 295, 52, 44, "−", 26, v.lit(29))
+	s.text("CRUCERO", 702, 185, 16, cream, s.narrow, left)
 	name := "ON/OFF"
 	if v.Full {
-		name = map[bool]string{true: "ON", false: "OFF"}[v.On.has(28)]
+		on := v.On.has(28)
+		name = map[bool]string{true: "ON", false: "OFF"}[on]
+		s.text(map[bool]string{true: "PUESTO", false: "APAGADO"}[on], 892, 185, 16, pick(on, amber, dim), s.narrow, right)
 	}
-	s.key(760, 295, 74, 44, name, 20, v.lit(28))
-	s.key(840, 295, 52, 44, "+", 26, v.lit(30))
+	s.key(702, 199, 52, 46, "−", 26, v.lit(29))
+	s.key(760, 199, 74, 46, name, 20, v.lit(28))
+	s.key(840, 199, 52, 46, "+", 26, v.lit(30))
+	for i, k := range []struct {
+		button int
+		name   string
+	}{{73, "RETOMAR"}, {111, "ADAPTATIVO"}} {
+		x := 702 + float64(i)*98
+		s.key(x, 281, 92, 54, "", 1, v.lit(k.button))
+		s.text(k.name, x+46, 308, 18, pick(v.missing(k.button), grey, pick(v.lit(k.button), ink, cream)), s.narrow, center)
+	}
 }
 
 func (s *scene) valve(v Look, y float64, name, img string, b int) {

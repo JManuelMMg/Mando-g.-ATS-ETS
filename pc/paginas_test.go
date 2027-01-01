@@ -44,7 +44,7 @@ func TestScenePages(t *testing.T) {
 				p.setPhone("192.168.1.35")
 				p.setButtons(buttons)
 				on := bits(13, 15, 36, 43, 39, 85, 79, 52, 101)
-				p.set(State{Wheel: 32768, Buttons: bits(53, 64), Box: eaton18, Gear: "N", Full: true, On: on, Page: uint8(n), EngineBrake: 2, MaxRet: uint8(n * 2), Retarder: uint8(n)}, time.Now())
+				p.set(State{Wheel: 32768, Buttons: bits(53, 64), Box: eaton18, Gear: "N", Full: true, On: on, Page: uint8(n), EngineBrake: 2, MaxRet: uint8(n * 2), Retarder: uint8(n), Turn: turns[n%4], Fast: n%2 == 1}, time.Now())
 				s.paint(Look{View: p.View(time.Now())})
 				name := fmt.Sprintf("pagina-%d-%d", n, buttons)
 				if old, ok := first[name]; ok && !bytes.Equal(old, s.img.Pix) {

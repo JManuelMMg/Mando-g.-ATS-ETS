@@ -31,8 +31,9 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
                 v.icon(c, R.drawable.ic_limpia, 120f, 40f, 38f, if (cab.wipers > 0) AMBER else CREAM); v.text(c, "LIMPIAPARABRISAS", 120f, 76f, 20f, CREAM)
                 state(c, 120f, 113f, 34f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, WIDE, 188f, 160f)
                 beam(c); strobes(c, 714f, 7f, 189f, 344f) }
+            if (cab.page == Page.GAME) wheelSettings(c)
         }
-        each { k, x, y, w, h -> if (k.button == Page.STROBE) strobes(c, x, y, w, h) else if (k.button == Btn.LIGHTS) lights(c, k, x, y, w, h) else rocker(c, k, x, y, w, h) }
+        each { k, x, y, w, h -> rocker(c, k, x, y, w, h) }
         tabs(c)
     }
 
@@ -78,9 +79,9 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         p.shader = LinearGradient(0f, y, 0f, y + h, if (on) 0xFFFFD27A.toInt() else 0xFF4A3410.toInt(), if (on) 0xFFF09A1C.toInt() else 0xFF2A1D08.toInt(), Shader.TileMode.CLAMP)
         c.drawRoundRect(x, y, x + w, y + h, 14f, 14f, p); p.shader = null
         v.frame(c, x, y, x + w, y + h, 14f, 2.5f, if (off) OFF else AMBER)
-        val color = if (off) OFF else if (on) INK else AMBER; val big = w > 120
-        v.icon(c, R.drawable.ic_estrobo, x + w / 2, y + h * .42f, if (big) 104f else 38f, color)
-        v.text(c, "ESTROBOS", x + w / 2, y + h * if (big) .68f else .74f, if (big) 34f else 17f, color)
+        val color = if (off) OFF else if (on) INK else AMBER
+        v.icon(c, R.drawable.ic_estrobo, x + w / 2, y + h * .42f, 104f, color)
+        v.text(c, "ESTROBOS", x + w / 2, y + h * .68f, 34f, color)
     }
 
     /** El nivel que se ve: el del dedo, o el que quedó. */
@@ -99,23 +100,27 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         v.img(c, R.drawable.knob, x - r * .94f, y - r * .94f, r * 1.88f, r * 1.88f)
         c.save(); c.rotate(deg, x, y); v.box(c, x - r * .07f, y - r * .85f, x + r * .07f, y - r * .3f, r * .07f, AMBER); c.restore()
     }
-    /** Perilla de luces: gira entre OFF, POSICIÓN, BAJAS y ALTAS. */
+    /** Perilla de luces: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Sin el botón 42 en vJoy quedan ALTAS (17) y el centro (16). */
     private fun beam(c: Canvas) {
         val off = v.missing(Page.LIGHTS_OFF); val now = level("luces", cab.beam)
-        v.icon(c, if (now == 3) R.drawable.ic_altas else R.drawable.ic_luces, BX, 32f, 30f, if (now > 0 && !off) AMBER else CREAM); v.text(c, "LUCES", BX, 60f, 20f, CREAM)
+        v.icon(c, if (now == 3) R.drawable.ic_altas else R.drawable.ic_luces, BX, 32f, 30f, if (now > 0) AMBER else CREAM); v.text(c, "LUCES", BX, 60f, 20f, CREAM)
         for (i in 0..3) {
-            val a = Math.toRadians(BEAM[i].toDouble()); val px = BX + sin(a).toFloat() * 86; val py = BY - cos(a).toFloat() * 88; val on = i == now && !off
-            v.box(c, px - 36, py - 19, px + 36, py + 19, 9f, if (on) AMBER else 0xFF2B2C2F.toInt()); v.frame(c, px - 36, py - 19, px + 36, py + 19, 9f, 1.5f, if (off) OFF else if (on) AMBER else CHROME)
-            v.text(c, BEAMS[i], px, py, 18f, if (off) OFF else if (on) INK else CREAM)
+            val a = Math.toRadians(BEAM[i].toDouble()); val px = BX + sin(a).toFloat() * 86; val py = BY - cos(a).toFloat() * 88; val dead = off && i < 3; val on = !dead && (i == now || off && Btn.HIGH in cab.on)
+            v.box(c, px - 36, py - 19, px + 36, py + 19, 9f, if (on) AMBER else 0xFF2B2C2F.toInt()); v.frame(c, px - 36, py - 19, px + 36, py + 19, 9f, 1.5f, if (dead) OFF else if (on) AMBER else CHROME)
+            v.text(c, BEAMS[i], px, py, 18f, if (dead) OFF else if (on) INK else CREAM)
         }
         knob(c, BX, BY, 44f, BEAM[now])
-        v.text(c, if (now == 0) "APAGADAS" else BEAMS[now], BX, 304f, 32f, if (off) OFF else if (now > 0) AMBER else DIM)
+        v.text(c, if (now == 0) "APAGADAS" else BEAMS[now], BX, 290f, 32f, if (now > 0) AMBER else DIM); v.text(c, "TOCA EL CENTRO: SIGUIENTE LUZ", BX, 326f, 16f, DIM)
     }
-    /** LUCES de la principal: una perilla chica que avanza un estado con cada toque. */
-    private fun lights(c: Canvas, k: Control, x: Float, y: Float, w: Float, h: Float) {
-        v.box(c, x + 1, y + 5, x + w - 1, y + h + 5, 14f, 0x90000000.toInt()); slices(c, if (cab.lit(k.button)) R.drawable.rocker_on else R.drawable.rocker_off, x, y, w, h)
-        knob(c, x + w / 2, y + h * .4f, 19f, -60f + cab.lights * 60)
-        v.text(c, "LUCES", x + w / 2, y + h * .67f, 15.5f, CREAM); v.text(c, if (cab.lights == 0) "APAGADAS" else BEAMS[cab.lights], x + w / 2, y + h * .83f, 15.5f, if (cab.lights > 0) AMBER else DIM)
+    /** JUEGO: cuánto gira el volante y qué tan rápido vuelve. */
+    private fun wheelSettings(c: Canvas) {
+        val w = cab.wheel
+        panel(c, 12f, 124f, 182f, 351f); v.text(c, "GIRO DEL VOLANTE", 97f, 146f, 18f, CREAM)
+        Wheel.TURNS.forEachIndexed { i, n -> v.key(c, 22f + i % 2 * 77, 166f + i / 2 * 62, 73f, "$n°", n == w.turn, 52f) }
+        v.text(c, "${w.turn / 2}° POR LADO", 97f, 318f, 18f, AMBER)
+        panel(c, 733f, 124f, 903f, 351f); v.text(c, "REGRESO AL CENTRO", 818f, 146f, 18f, CREAM)
+        for ((i, name) in listOf("NORMAL", "RÁPIDO").withIndex()) v.key(c, 743f, 166f + i * 62, 150f, name, w.fast == (i == 1), 52f)
+        v.text(c, "${w.speed.toInt()}° POR SEGUNDO", 818f, 318f, 18f, AMBER)
     }
 
     /** FRENOS Y EJES: el retardador, con el mismo nivel que en la placa, y el freno de motor. */
@@ -131,17 +136,13 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
     private fun main(c: Canvas) {
         valve(c, 3f, "FRENO DE PARQUEO", Btn.PARK, R.drawable.park, v.vivid)
         valve(c, 179f, "AIRE DEL REMOLQUE", Btn.TRAILER, R.drawable.trail, v.pic)
-        panel(c, 488.8f, 7f, 680f, 117f); panel(c, 488.8f, 124f, 680f, 234f)
-        head(c, "LIMPIAPARABRISAS", 499f, 670f, 30f, level("limpia", cab.wipers), v.missing(Page.WIPER_OFF)); wipers(c, MID, 170f, 68f)
-        if (cab.maxRetarder > 0) { head(c, "RETARDADOR", 499f, 670f, 147f, level("retardador", cab.retarder)); retarderSlide(c, MID, 170f, 185f) }
-        else { v.text(c, "RETARDADOR", 584.4f, 161f, 16f, CREAM); v.text(c, "LA CAJA NO LLEVA", 584.4f, 190f, 18f, DIM) }
         val run = Btn.ENGINE in cab.on
         v.shadow(c, 762f, 90f, 68f); v.img(c, if (run) R.drawable.motor_on else R.drawable.motor_off, 704f, 27f, 116f, 116f)
         v.text(c, "MOTOR", 762f, 85f, 20f, Color.WHITE)
         if (run) { v.text(c, "EN", 861f, 75f, 17f, AMBER); v.text(c, "MARCHA", 861f, 94f, 17f, AMBER) } else v.text(c, "APAGADO", 861f, 85f, 17f, CREAM)
-        head(c, "FRENO DE MOTOR", 702f, 892f, 184f, level("motor", cab.jake)); jake(c, 700f, 194f, 215f)
-        v.text(c, "CRUCERO", 702f, 281f, 16f, CREAM, align = Paint.Align.LEFT)
-        v.key(c, 702f, 295f, 52f, "−", cab.lit(Btn.CRUISE_DOWN), 44f); v.key(c, 760f, 295f, 74f, if (Btn.CRUISE in cab.on) "ON" else "OFF", Btn.CRUISE in cab.on, 44f); v.key(c, 840f, 295f, 52f, "+", cab.lit(Btn.CRUISE_UP), 44f)
+        v.text(c, "CRUCERO", 702f, 185f, 16f, CREAM, align = Paint.Align.LEFT); v.text(c, if (Btn.CRUISE in cab.on) "PUESTO" else "APAGADO", 892f, 185f, 16f, if (Btn.CRUISE in cab.on) AMBER else DIM, align = Paint.Align.RIGHT)
+        v.key(c, 702f, 199f, 52f, "−", cab.lit(Btn.CRUISE_DOWN), 46f); v.key(c, 760f, 199f, 74f, if (Btn.CRUISE in cab.on) "ON" else "OFF", Btn.CRUISE in cab.on, 46f); v.key(c, 840f, 199f, 52f, "+", cab.lit(Btn.CRUISE_UP), 46f)
+        for ((i, k) in MORE.withIndex()) { v.key(c, 702f + i * 98, 281f, 92f, "", cab.lit(k.first), 54f); v.text(c, k.second, 748f + i * 98, 308f, 18f, if (v.missing(k.first)) OFF else if (cab.lit(k.first)) INK else CREAM) }
     }
     private fun valve(c: Canvas, y: Float, name: String, b: Int, id: Int, paint: Paint) {
         val on = b in cab.on; val k = if (on) 54f else 47f
@@ -166,15 +167,13 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         fun jake(l: Float, w: Float) = { v.grabSlide("motor", l, w, 3, x, { Btn.JAKE_UP }, cab::setJake) }
         fun retarder(l: Float, w: Float): (() -> Grip?)? = if (cab.maxRetarder > 0) ({ v.grabRetarder(l, w, x) }) else null
         return when (cab.page) {
-            Page.MAIN -> if (x in 487f..683f) (if (y < 120) wipers(MID, 170f) else if (y < 237) retarder(MID, 170f) else null) else if (x > 690 && y in 168f..262f) jake(700f, 194f) else null
             Page.LIGHTS -> if (x < 232 && y in 92f..236f) wipers(WIDE, 188f) else if (x in 236f..498f) ({ beam(x, y) }) else null
             Page.BRAKES -> if (x >= 232) null else if (y > 241) jake(WIDE, 188f) else if (y in 92f..173f) retarder(WIDE, 188f) else null
             else -> null
         }
     }
-    /** Girar la perilla o tocar un estado lo pone al soltar; un toque en el centro avanza uno. */
+    /** Girar la perilla o tocar un estado lo pone al soltar; un toque en el centro avanza uno con el botón 16. */
     private fun beam(x0: Float, y0: Float): Grip? {
-        if (v.missing(Page.LIGHTS_OFF)) { v.lacks(Page.LIGHTS_OFF); return null }
         return v.own("luces") {
             v.tick(); var turned = false
             val mv = { x: Float, y: Float ->
@@ -182,7 +181,12 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
                 if (hypot(dx, dy) > 44) { turned = true; val a = Math.toDegrees(atan2(dx, -dy).toDouble()); val i = (0..3).minByOrNull { abs(a - BEAM[it]) }!!; if (v.sliding.put("luces", i) != i) v.tick() }
             }
             mv(x0, y0)
-            Grip(mv, { v.sliding.remove("luces") }) { val i = v.sliding.remove("luces"); cab.setBeam(if (turned && i != null) i else (cab.beam + 1) % 4) }
+            Grip(mv, { v.sliding.remove("luces") }) {
+                val i = v.sliding.remove("luces")
+                if (!turned || i == null) cab.nextLight()
+                else if (!v.missing(Page.LIGHTS_OFF)) cab.setBeam(i)
+                else if (i == 3) cab.toggle(Btn.HIGH) else v.lacks(Page.LIGHTS_OFF)
+            }
         }
     }
     private fun go(i: Int) { val to = Page.entries.getOrNull(i) ?: return; if (to != cab.page) { v.dropFingers(); cab.page = to } }
@@ -202,7 +206,7 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         if (v.missing(b)) { v.lacks(b); return null }
         v.tick(); return Grip(drop = {}) { action() }
     }
-    private fun touch(k: Control): Grip? = if (k.button in Btn.RET_DOWN..Btn.RET_UP && cab.maxRetarder > 0) step(k.button == Btn.RET_UP) else if (k.kind == Kind.HOLD && !v.missing(k.button)) v.hold(k.button) else press(k.button) { cab.tap(k) }
+    private fun touch(k: Control): Grip? = if (k.kind == Kind.HOLD && !v.missing(k.button)) v.hold(k.button) else press(k.button) { cab.tap(k) }
 
     private fun step(up: Boolean): Grip? = if (cab.maxRetarder == 0) v.hold(if (up) Btn.RET_UP else Btn.RET_DOWN) else press(0) { cab.stepRetarder(up) }
 
@@ -212,11 +216,17 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
         if (cab.page == Page.BRAKES && x < 232) {
             return if (y in 174f..232f) step(x > 120) else null
         }
+        if (cab.page == Page.GAME && y > 120) {
+            val low = y >= 222; if (y !in 162f..284f) return null
+            fun set(change: () -> String?) = press(0) { change()?.let(v::say) ?: v.save() }
+            return if (x in 18f..178f) set { cab.setWheel(turn = Wheel.TURNS[(if (low) 2 else 0) + if (x > 97) 1 else 0]) } else if (x in 739f..897f) set { cab.setWheel(fast = low) } else null
+        }
         if (cab.page != Page.MAIN) return null
         return when {
             x < 187 -> (if (y < 181) Btn.PARK else Btn.TRAILER).let { b -> press(b) { cab.toggle(b) } }
             x < 687 -> null
             y < 167 -> press(Btn.ENGINE) { cab.toggle(Btn.ENGINE) }
+            y > 260 -> MORE[if (x < 797) 0 else 1].first.let { b -> press(b) { cab.pulses.press(b) } }
             x < 757 -> v.hold(Btn.CRUISE_DOWN)
             x < 837 -> press(Btn.CRUISE) { cab.toggle(Btn.CRUISE) }
             else -> v.hold(Btn.CRUISE_UP)
@@ -224,7 +234,9 @@ internal class Dash(private val v: CabinView, private val cab: Cab) {
     }
     companion object {
         private const val TAB = 129.5f
-        private const val MID = 499.4f; private const val WIDE = 26f
+        private const val WIDE = 26f
+        /** Las otras dos teclas del crucero, en la principal. */
+        private val MORE = listOf(Page.RESUME to "RETOMAR", Page.ADAPTIVE to "ADAPTATIVO")
         private const val BX = 366f; private const val BY = 182f
         private val BEAM = floatArrayOf(-100f, -33f, 33f, 100f)
         private val BEAMS = listOf("OFF", "POSICIÓN", "BAJAS", "ALTAS")

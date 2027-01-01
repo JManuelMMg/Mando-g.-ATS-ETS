@@ -219,7 +219,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         img(c, R.drawable.hub, WX - r, WY - r, 2 * r, 2 * r)
         text(c, "CLAXON", WX, WY, 17f, if (horn) AMBER else CREAM)
         box(c, 170f, 382f, 314f, 394f, 6f, 0xFF0B0504.toInt())
-        val x = 242 + cab.wheel.angle / Wheel.MAX * 58
+        val x = 242 + cab.wheel.angle / cab.wheel.lock * 58
         box(c, x - 12, 384f, x + 12, 392f, 4f, AMBER)
     }
 
@@ -433,7 +433,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
                 val cy = y - 33 + (i + .5f) * h; val ink = if (low && !on) Color.WHITE else INK
                 // Con splitter, como en la Eaton 18: la marcha que da y la flecha de H o L.
                 if (n == other[i]) text(c, n, x, cy, size, ink, plateFont)
-                else { text(c, n, x - 13.5f, cy, if (n.length > 2) 20f else 25f, ink, plateFont); arrows(c, x + 6, cy, if (names.size == 1) 17f else 14f, ink, g.high) }
+                else { text(c, n, x - 13.5f, cy, if (n.length < 3) 25f else if (n[1].isLetter()) 17f else 20f, ink, plateFont); arrows(c, x + 6, cy, if (names.size == 1) 17f else 14f, ink, g.high) }
             }
             c.restore(); frame(c, x - half, y - 33, x + half, y + 33, 12f, 2f, Color.WHITE)
         }
@@ -762,6 +762,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         return if (y in 122f..314f) tap { finish(ch, all[((x - 6) / (903f / all.size)).toInt().coerceIn(0, all.size - 1)]) } else null
     }
 
+    /** Guarda lo elegido. */
+    internal fun save() = onChoice(cab.choice)
     private fun toggleMode() { val why = cab.toggleMode(); if (why != null) say(why) else onChoice(cab.choice) }
 
     /** Subir y bajar. Tocar una marcha de la placa no hace nada: el juego cambia de una en una. */

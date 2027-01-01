@@ -103,6 +103,8 @@ type dashState struct {
 	ret, max   uint8
 	page, jake uint8
 	buttons    int
+	turn       int
+	said, fast bool
 }
 
 // paint pone la ventana al día y devuelve las filas que cambiaron.
@@ -118,18 +120,18 @@ func (s *scene) paint(v Look) image.Rectangle {
 		phones     [4]Phone
 	}
 	type cab struct {
-		wheel, gas, brake, clutch, slot int
-		gear                            string
-		box                             uint8
-		model                           uint8
-		seq                             bool
-		high, split, on                 bool
-		lit                             mask
-		ret, max                        uint8
-		buttons                         int
+		wheel, turn, gas, brake, clutch, slot int
+		gear                                  string
+		box                                   uint8
+		model                                 uint8
+		seq                                   bool
+		high, split, on                       bool
+		lit                                   mask
+		ret, max                              uint8
+		buttons                               int
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons), v.Retarder, v.MaxRet, v.Buttons}
-	var bottom any = dashState{v.Lit.without(shifts), v.On, v.Full, v.Retarder, v.MaxRet, v.Page, v.EngineBrake, v.Buttons}
+	var middle any = cab{v.Wheel, v.Turn, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.Model, v.Sequential, v.High, v.Split, v.Phone != "", v.Lit.or(v.On).only(cabinButtons), v.Retarder, v.MaxRet, v.Buttons}
+	var bottom any = dashState{v.Lit.without(shifts), v.On, v.Full, v.Retarder, v.MaxRet, v.Page, v.EngineBrake, v.Buttons, v.Turn, v.Turned, v.Fast}
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
 	} else if v.Open {
@@ -342,7 +344,7 @@ func (s *scene) cabin(v Look) {
 	s.pic("hub.webp", wheelX-r, wheelY-r, 2*r, 2*r)
 	s.text("CLAXON", wheelX, wheelY, 17, pick(v.lit(9), amber, cream), s.narrow, center)
 	s.box(170, 382, 314, 394, 6, 0xFF0B0504)
-	x := wheelX + deg/450*58
+	x := wheelX + deg/float64(v.Turn)*116
 	s.box(x-12, 384, x+12, 392, 4, amber)
 	s.chip(v.Box, v.Model)
 	m := modelOf(v.Box, v.Model)

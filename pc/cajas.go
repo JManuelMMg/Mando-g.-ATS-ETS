@@ -13,33 +13,55 @@ var hSteps = map[uint8][2][]string{
 }
 
 // splits dice si la H va como la de la Eaton 18: pares de marchas que divide el splitter, y rango LO o HI.
-func (m *model) splits() bool { return m.brand == "RAIDEN" && !m.automatic }
+func (m *model) splits() bool {
+	return !m.automatic && (m.brand == "RAIDEN" || m.brand == "EATON" && slices.Contains([]string{"9", "11", "15"}, m.number))
+}
 
-// pairs son las casillas de una Raiden con el splitter en L o en H. Con tres pares no lleva rango.
-// La última de un número impar no tiene par: es la misma en L y en H.
+// pairs son las casillas de una Raiden o una Eaton 9, 11 o 15 con el splitter en L o en H, repartidas como en Gearbox.kt.
+// La que sobra de un número impar no tiene par: es la misma en L y en H.
 func (m *model) pairs(high bool) (slots [][]string) {
-	n, half := (len(m.forward)+1)/2, 0
+	n, raiden, half := len(m.forward), m.brand == "RAIDEN", 0
 	if high {
 		half = 1
 	}
 	low := n
-	if n > 3 {
-		low = (n + 1) / 2
-		back := slices.Clone(m.reverse)
-		slices.Reverse(back)
-		slots = [][]string{back}
-	} else {
-		slots = [][]string{{m.reverse[min(half, len(m.reverse)-1)]}}
+	if p := (n + 1) / 2; !raiden { // HI son las ALTAS de la Eaton
+		low = n - m.groups[len(m.groups)-1].count
+	} else if p > 3 {
+		low = (p + 1) / 2 * 2
 	}
-	name := func(pair int) string { return m.forward[min(pair*2+half, len(m.forward)-1)] }
-	for i := range low {
-		switch {
-		case low == n:
-			slots = append(slots, []string{name(i)})
-		case i < n-low:
-			slots = append(slots, []string{name(low + i), name(i)})
+	var lo, hi []string
+	first := 0
+	if !raiden && low%2 == 1 {
+		lo, first = append(lo, m.forward[0]), 1
+	}
+	for i := first; i < low; i += 2 {
+		lo = append(lo, m.forward[min(i+half, low-1)])
+	}
+	for i := low; i < n; i += 2 {
+		hi = append(hi, m.forward[min(i+half, n-1)])
+	}
+	back := slices.Clone(m.reverse)
+	slices.Reverse(back)
+	switch {
+	case hi == nil:
+		back = []string{m.reverse[min(half, len(m.reverse)-1)]}
+	case len(back) == 3: // LO da las dos lentas según el splitter y HI la rápida
+		back = []string{back[0], m.reverse[half]}
+	}
+	slots = [][]string{back}
+	gap := 0
+	if !raiden {
+		gap = len(lo) - len(hi)
+	}
+	for i, l := range lo {
+		switch k := i - gap; {
+		case hi == nil:
+			slots = append(slots, []string{l})
+		case k >= 0 && k < len(hi):
+			slots = append(slots, []string{hi[k], l})
 		default:
-			slots = append(slots, []string{"", name(i)})
+			slots = append(slots, []string{"", l})
 		}
 	}
 	return
@@ -68,7 +90,7 @@ func (m *model) grid(high bool) (slots [][]string) {
 		at := 0
 		for n, g := range m.groups {
 			name, k := "", i
-			if m.brand == "EATON" && n > 0 { // en la Eaton 9 la 5 comparte casilla con la 1
+			if m.brand == "EATON" && n > 0 { // en la Eaton 8LL la 5 comparte casilla con la 1
 				k -= most - g.count
 			}
 			if k >= 0 && k < g.count {

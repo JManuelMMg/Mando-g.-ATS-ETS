@@ -24,6 +24,8 @@ type Panel struct {
 	on         mask
 	ret, max   uint8
 	page, jake uint8
+	turn       int
+	fast       bool
 	until      [maxButtons + 1]time.Time
 	buttons    int // los que tiene el mando; 0 mientras se abre
 	phone      string
@@ -92,8 +94,10 @@ func adapterFor(ip string) string {
 
 // View es una foto del panel, lista para pintar.
 type View struct {
-	Wheel              int // grados, de -450 a 450
-	Gas, Brake, Clutch int // por ciento
+	Wheel              int  // grados, de -Turn/2 a Turn/2
+	Turn               int  // grados de tope a tope
+	Turned, Fast       bool // el teléfono dice el giro; regreso RÁPIDO
+	Gas, Brake, Clutch int  // por ciento
 	Gear               string
 	Box, Model         uint8
 	Sequential         bool
@@ -126,6 +130,7 @@ func (p *Panel) set(s State, now time.Time) {
 	if s.Box != 0 {
 		p.box, p.model, p.seq = s.Box, s.Model, s.Sequential
 		p.full, p.on, p.ret, p.max, p.page, p.jake = s.Full, s.On, s.Retarder, s.MaxRet, s.Page, s.EngineBrake
+		p.turn, p.fast = int(s.Turn), s.Fast
 	}
 }
 
@@ -157,8 +162,13 @@ func (p *Panel) View(now time.Time) View {
 		s = neutral
 	}
 	pct := func(v uint16) int { return int(math.Round(float64(v) / 65535 * 100)) }
+	turn := p.turn
+	if turn == 0 { // las apps hasta la 1.9 no lo dicen
+		turn = 900
+	}
 	v := View{
-		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * 900)),
+		Turn: turn, Turned: p.turn != 0, Fast: p.fast,
+		Wheel: int(math.Round((float64(s.Wheel)/65535 - .5) * float64(turn))),
 		Gas:   pct(s.Gas), Brake: pct(s.Brake), Clutch: pct(s.Clutch),
 		Gear: s.Gear, Box: p.box, Model: p.model, Sequential: p.seq, Phone: p.phone, VJoy: p.vjoy, Ready: p.ready, Note: p.note,
 		Full: p.full, On: p.on, Retarder: p.ret, MaxRet: p.max, Page: p.page, EngineBrake: p.jake, Buttons: p.buttons,

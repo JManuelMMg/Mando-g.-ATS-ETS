@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -13,6 +14,7 @@ const (
 	packetSize2 = 25 // versión 2: agrega el tipo de caja y la marcha
 	packetSize3 = 27 // versión 3: agrega el modelo y el modo
 	packetSize4 = 59 // versión 4: 128 botones y lo que tiene encendido el tablero
+	packetSize5 = 61 // versión 5: agrega el giro del volante y su regreso al centro
 	timeout     = 500 * time.Millisecond
 	ackEvery    = 250 * time.Millisecond
 )
@@ -26,11 +28,14 @@ type State struct {
 	Model                     uint8  // modelo de las cajas 1 y 6, desde 1; 0 si no tiene o no se sabe
 	Sequential                bool   // modo secuencial
 	Gear                      string // marcha que muestra el teléfono
-	// Desde aquí, solo la versión 4; son para la ventana, no para el mando.
+	// Desde aquí, solo desde la versión 4; son para la ventana, no para el mando.
 	Full              bool  // el teléfono manda lo que tiene encendido
 	On                mask  // interruptores encendidos en el teléfono
 	Retarder, MaxRet  uint8 // nivel del retardador y cuántos tiene la caja; 0 si no tiene
 	Page, EngineBrake uint8 // página del tablero y nivel del freno de motor
+	// Solo la versión 5.
+	Turn uint16 // grados de tope a tope del volante; 0 si no se sabe, y entonces son 900
+	Fast bool   // regreso al centro RÁPIDO
 }
 
 // Tipos de caja, los mismos números que Gearbox.kt.
@@ -66,12 +71,18 @@ func decode(b []byte) (State, error) {
 		if !s.gearbox(b[20], b[21], b[22], b[23:]) {
 			return State{}, bad
 		}
-	case b[3] == 4 && len(b) == packetSize4:
+	case b[3] == 4 && len(b) == packetSize4, b[3] == 5 && len(b) == packetSize5:
 		for i := range s.Buttons {
 			s.Buttons[i], s.On[i] = u.Uint32(b[16+4*i:]), u.Uint32(b[32+4*i:])
 		}
 		s.Full, s.Retarder, s.MaxRet, s.Page, s.EngineBrake = true, b[51], b[52], b[53], b[54]
-		if !s.gearbox(b[48], b[49], b[50], b[55:]) || s.Retarder > s.MaxRet || s.MaxRet > 10 || s.Page >= pageCount || s.EngineBrake > 3 {
+		if b[3] == 5 {
+			s.Turn, s.Fast = uint16(b[59])*10, b[60] == 1
+			if !slices.Contains(turns[:], s.Turn) || b[60] > 1 {
+				return State{}, bad
+			}
+		}
+		if !s.gearbox(b[48], b[49], b[50], b[55:packetSize4]) || s.Retarder > s.MaxRet || s.MaxRet > 10 || s.Page >= pageCount || s.EngineBrake > 3 {
 			return State{}, bad
 		}
 	default:
@@ -88,6 +99,9 @@ func (s *State) gearbox(box, model, mode byte, text []byte) bool {
 	known := modelOf(box, model) != nil || model == 0 && box != sequential && box != other
 	return ok && box >= sequential && box <= other && mode <= 1 && known && validGear(box, model, s.Sequential, g)
 }
+
+// turns son los giros del volante que se pueden elegir, los mismos de Wheel.TURNS.
+var turns = [4]uint16{360, 540, 720, 900}
 
 // pageCount son las páginas del tablero, las mismas de Pages.kt.
 const pageCount = 6
@@ -119,10 +133,10 @@ func release(p Pad) error {
 	return errors.Join(err, p.Release())
 }
 
-// reply confirma un paquete. A la versión 4 le dice además cuántos botones tiene el mando,
+// reply confirma un paquete. Desde la versión 4 le dice además cuántos botones tiene el mando,
 // para que apague los que no pueden funcionar; las anteriores esperan solo "C18OK".
 func reply(packet []byte, pad Pad) []byte {
-	if len(packet) == packetSize4 {
+	if len(packet) >= packetSize4 {
 		return append([]byte("C18OK"), byte(pad.Buttons()))
 	}
 	return []byte("C18OK")

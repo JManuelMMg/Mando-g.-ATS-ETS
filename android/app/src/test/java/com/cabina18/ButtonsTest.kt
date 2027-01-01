@@ -13,6 +13,12 @@ class ButtonsTest {
             0, 0, 16, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0,
             1, 8, 1, 3, 5, 2, 1, 76, 50, 49, 0), b)
     }
+    /** Los mismos bytes están en pc/botones_test.go. */
+    @Test fun `paquete version 5 exacto`() {
+        val b = Cab(turn = 720, fast = true).frame(16)
+        assertEquals(Packet.SIZE5, b.size); assertEquals(listOf<Byte>(5, 78, 0, 0, 0, 72, 1), listOf(b[3]) + b.slice(55..60))
+        for (t in Wheel.TURNS) assertEquals(t / 10, Cab(turn = t).frame(16)[59].toInt())
+    }
     @Test fun `cada boton del 1 al 128 sale solo y con su numero, tocado o sostenido`() {
         for (n in 1..128) {
             assertEquals(listOf(n), Mask(n).list)

@@ -317,7 +317,14 @@ func (s *scene) grid(v Look, m *model) {
 				continue
 			}
 			// Con splitter, como en la Eaton 18: la marcha que da y la flecha de H o L.
-			s.text(g, x-13.5, cy, [2]float64{25, 20}[max(len(g), 2)-2], col, s.plate, center)
+			letter := 25.
+			if len(g) > 2 {
+				letter = 20
+				if g[1] >= 'A' { // DR2 y LL2 son más anchas
+					letter = 17
+				}
+			}
+			s.text(g, x-13.5, cy, letter, col, s.plate, center)
 			s.halves(x+6, cy, [2]float64{17, 14}[last], col, high)
 		}
 		s.frame(x-half, y-33, x+half, y+33, 12, 2, white)

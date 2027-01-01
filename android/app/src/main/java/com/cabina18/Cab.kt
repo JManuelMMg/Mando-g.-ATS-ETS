@@ -1,7 +1,7 @@
 package com.cabina18
 
 /** Estado de toda la cabina, sin nada de Android: lo que se pinta y lo que se envía. */
-class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), versions: Map<String, Int> = emptyMap()) {
+class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), versions: Map<String, Int> = emptyMap(), turn: Int = Wheel.TURNS[1], fast: Boolean = false) {
     var choice = choice; private set
     private val sequentialBoxes = modes.toMutableSet()
     /** Cajas que van en modo SECUENCIAL, para guardarlas. */
@@ -27,7 +27,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     private val retarderLine = InLine()
     private val lightLine = InLine()
     val lever = PushLever()
-    val wheel = Wheel()
+    val wheel = Wheel(turn, fast)
     val pulses = Pulses()
     /** Cambios de marcha por mandar, en orden. Van de a uno para que el juego no reciba dos a la vez. */
     private val shifts = ArrayDeque<Int>()
@@ -150,13 +150,19 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
         lights = minOf(to, 2)
         if (to == 3 && on.add(Btn.HIGH)) lightLine.add(Btn.HIGH)
     }
+    /** Un toque en el centro de la perilla: el botón 16 avanza apagadas, posición y bajas; si estaban las altas, antes las quita. */
+    fun nextLight() {
+        if (beam == 3 && on.remove(Btn.HIGH)) lightLine.add(Btn.HIGH)
+        lightLine.add(Btn.LIGHTS); lights = (lights + 1) % 3
+    }
+    /** Cambia el giro o el regreso del volante. Devuelve el motivo si no se puede. */
+    fun setWheel(turn: Int = wheel.turn, fast: Boolean = wheel.fast) = if (wheel.set(turn, fast)) null else "Suelta el volante y espera a que se centre"
     /** Un toque a un botón del tablero que no se mantiene. */
     fun tap(c: Control) {
         when (c.button) {
             // Los de un paso también mueven el selector que va al lado.
             Btn.WIPERS -> wipers = (wipers + 1) % (Page.WIPER_LEVELS + 1)
             Page.WIPER_BACK -> wipers = maxOf(wipers - 1, 0)
-            Btn.LIGHTS -> lights = (lights + 1) % 3
             in Page.CAMERAS -> camera = c.button
         }
         if (c.kind == Kind.SWITCH) toggle(c.button) else pulses.press(c.button)
@@ -198,7 +204,7 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet(), version
     private fun packet(pressed: Mask): ByteArray {
         if (choice.box.isH && !sequential) pressed.words[0] = pressed.words[0] or shifter.buttons()
         held.forEach(pressed::add)
-        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, stay(), choice.box.id, choice.modelNumber, sequential, retarder, maxRetarder, page.ordinal, jake, gear)
+        return Packet.encode5(Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, stay(), choice.box.id, choice.modelNumber, sequential, retarder, maxRetarder, page.ordinal, jake, gear, wheel.lock), wheel.turn, wheel.fast)
     }
 
     companion object {

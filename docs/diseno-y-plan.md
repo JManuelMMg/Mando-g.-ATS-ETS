@@ -59,6 +59,13 @@ El rango se envía engranado o no según la regla de la placa: preseleccionado, 
 ## Splitter en las Raiden (versión 1.9)
 Lo pidió el usuario y reemplaza el reparto de las versiones 1.4 y 1.5. `Model.splits`, `at(slot, rango, high)` y `labels` en la app y `pairs` en `pc/cajas.go` reparten las marchas en pares: la mitad en LO y el resto en HI; con tres pares no hay rango. El juego sigue en *Secuencial*, con 31, 32 y 2. El rango y el splitter viajan solo como luces 7 y 8, para que la PC los enseñe: no aprietan esos botones.
 
+## Volante, pestañas sin repetir y Eaton con splitter (versión 1.10)
+- **Eaton 9, 11 y 15:** van con `splits`, como las Raiden. HI son sus ALTAS; si LO tiene un número impar de marchas, la primera va sola. Con tres reversas, LO da las dos lentas según el splitter y HI la rápida.
+- **Pestañas:** cada función vive en una sola (lo comprueba `ninguna funcion se repite entre pestañas`). El retardador sigue también en la placa.
+- **Volante:** `Wheel(turn, fast)`. Preferencias `giro` y `regreso_rapido`; si faltan o están dañadas, 540° y NORMAL. `Cab.setWheel` solo cambia con el volante suelto y centrado.
+
+**Protocolo, versión 5 (61 bytes):** los 59 de la versión 4 con el número de versión en 5, giro u8 en decenas de grados (36, 54, 72 o 90) y regreso u8 (0 NORMAL, 1 RÁPIDO). La PC rechaza otros valores. Con las versiones 1 a 4 dibuja 900°.
+
 ## Deslizadores y perilla de luces (versión 1.7)
 - **Deslizadores:** `CabinView.slide` y `grabSlide` sirven para limpiaparabrisas, retardador y freno de motor, en la placa y en el tablero. El nivel sigue al dedo en pantalla y se manda una vez, al soltar; un gesto cancelado no manda nada. No pasan por el gesto de cambiar de página.
 - **Perilla de luces:** `Cab.setBeam`. OFF, POSICIÓN y BAJAS son directos (42 a 44). ALTAS es un interruptor en el juego (17): va después de las bajas y se apaga antes de salir. Van de a uno con `InLine`, igual que el retardador.

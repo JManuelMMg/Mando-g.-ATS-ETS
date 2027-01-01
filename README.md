@@ -11,7 +11,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 ![Lista de teléfonos y conexión por Wi-Fi o Bluetooth](docs/capturas/pc-conexiones.png)
 
 ## Qué hace
-- **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
+- **Volante** que se gira con el dedo, y vuelve solo al centro. Eliges cuánto gira y qué tan rápido vuelve. Ver [Volante](#volante).
 - **Seis cajas de velocidades:** cada una con su placa y con modo PALANCA o SECUENCIAL. Ver [Las seis cajas](#las-seis-cajas).
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero en seis páginas:** motor, luces, limpiaparabrisas por niveles, estrobos, frenos, ejes, cabina, cámaras, radio y más. Ver [Tablero](#tablero).
@@ -21,7 +21,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
-Versión 1.9. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 104, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
+Versión 1.10. La 1.5 ya funciona dentro de **ATS 1.62** con vJoy y teclado. Lo nuevo desde entonces (botones 33 a 122, ajustes del volante, páginas del tablero, deslizadores, perilla de luces, retardador por niveles y placas nuevas) solo tiene pruebas automáticas: falta usarlo con un teléfono, vJoy y el juego. En Euro Truck Simulator 2 no se ha probado.
 
 ## Cómo funciona
 ```
@@ -60,9 +60,9 @@ Toca el botón de la esquina, abajo a la izquierda del volante. Muestra la caja 
 
 En PALANCA, todas las Raiden y las Eaton 8LL, 9, 11 y 15 y Fuller RT 18 se manejan con una **H como la de la Eaton 18**.
 
-**Las Raiden llevan splitter y rango.** Cada posición tiene un par de marchas por rango: con el splitter en **L** da la baja del par y en **H** la alta (L1 y L2, L3 y L4…). La placa escribe la que da ahora. El splitter cambia al momento, también con la marcha puesta; el rango entra al pasar por neutral. En el juego no hay que asignar nada más: la app manda los cambios de subir y bajar que hagan falta.
+**Las Raiden y las Eaton 9, 11 y 15 llevan splitter y rango.** Cada posición tiene un par de marchas por rango: con el splitter en **L** da la baja del par y en **H** la alta (L1 y L2, L3 y L4…). La placa escribe la que da ahora. El splitter cambia al momento, también con la marcha puesta; el rango entra al pasar por neutral. En el juego no hay que asignar nada más: la app manda los cambios de subir y bajar que hagan falta.
 
-**En las Eaton y la Fuller de Otras** cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la Eaton 11 y la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
+**En la Eaton 8LL y la Fuller RT 18** cada casilla lleva una marcha por rango: la de abajo (franja negra) es BAJAS y la de arriba (blanca) ALTAS; si hay tres rangos, la gris es MEDIAS. En la 8LL los rangos se llaman LENTAS, BAJAS y ALTAS.
 
 ![Las demás Raiden en palanca](docs/capturas/raiden-h.jpg)
 
@@ -83,11 +83,18 @@ La L13, la L15 y la L21, cuando son la última, no tienen par: dan lo mismo en H
 
 ![Las Eaton de Otras en palanca](docs/capturas/eaton-h.jpg)
 
+Con splitter, cada par va como *L / H*:
+
+| Eaton | Rango LO | Rango HI | Reversa |
+|---|---|---|---|
+| 9 | L sola · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | RL en LO, RH en HI |
+| 11 | LL1 sola · L / LL2 · 1 / 2 · 3 / 4 | 5 / 6 · 7 / 8 | R1 / R2 en LO, R3 en HI |
+| 15 | DR1 / DR2 · DR3 / 1 · DR4 / 2 · DR5 / 3 · 4 / 5 | 6 / 7 · 8 / 9 · 10 sola | RDR / RL en LO, RH en HI |
+
+Las marchas *solas* dan lo mismo en L y en H. Sin splitter:
+
 | Otras | Marchas por rango | Reversas, de la más lenta a la más rápida |
 |---|---|---|
-| Eaton 9 | L a 4 · 5 a 8 | RL, RH |
-| Eaton 11 | LL1, L, LL2 · 1 a 4 · 5 a 8 | R1, R2, R3 |
-| Eaton 15 | DR1, DR2, DR3, 1, DR4 · 2, DR5, 3, 4, 5 · 6 a 10 | RDR, RL, RH |
 | Eaton 8LL | LL, L · 1 a 4 · 5 a 8 | R1, R2, R3 |
 | Fuller RT 18 | L1 a L6 · L7 a L12 · L13 a L18 | R1, R2 |
 
@@ -147,7 +154,7 @@ Orden de las marchas en SECUENCIAL:
 - **Subir y bajar:** cada empujón es un cambio; la palanca vuelve sola al centro. Bajar desde N entra en reversa. Los cambios rápidos se mandan en fila, uno cada 0,22 segundos, para que ninguno se pierda.
 - **Raiden "5 VEL.":** trae 6 marchas aunque diga 5, y la app usa 6.
 - **Automática:** muestra R, N o D, y M en secuencial, porque la marcha la sabe solo el juego.
-- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13, la 18 y las Raiden; las demás H solo llevan rango.
+- **Selectores de splitter y rango:** van arriba de la placa, cada uno en su recuadro. Toca **H** o **L**, y **HI** o **LO** (o ALTAS, MEDIAS y BAJAS) para ir directo. Tocar el dibujo de la perilla también cambia. El splitter sale en la Eaton 13, la 18, las Raiden y las Eaton 9, 11 y 15; las demás H solo llevan rango.
 - **Las H:** si cambias el rango con una marcha puesta, entra al pasar por neutral. En la de 13, al pasar a rango bajo el splitter vuelve a L.
 
 La ventana de la PC dibuja la misma placa y la misma página del tablero, con el modelo, el modo, la marcha y los niveles del teléfono.
@@ -159,7 +166,7 @@ La ventana de la PC dibuja la misma placa y la misma página del tablero, con el
 Si la caja lleva retardador, su placa muestra un deslizador pequeño, el nivel y los botones + y −.
 
 - **Desliza o toca un número:** el nivel se manda al soltar el dedo. **+ y −** mueven un nivel.
-- El mismo nivel aparece en el tablero, en *PRINCIPAL* y en *FRENOS Y EJES*, y también lo mueven RETARDER − y +.
+- El mismo nivel aparece en el tablero, en *FRENOS Y EJES*.
 - Los niveles 0 a 5 usan los botones 45 a 50. En las Allison de 6 o 10 niveles, del 6 en adelante la app manda el 5 y luego pulsos del botón 25.
 - Al cambiar de caja vuelve a 0.
 - **Si depende de la versión, la app lo pregunta** al elegir la caja (*¿Tu caja lleva retardador?*) y lo recuerda para esa caja. Para cambiarlo, vuelve a elegirla.
@@ -185,9 +192,20 @@ Si la caja lleva retardador, su placa muestra un deslizador pequeño, el nivel y
 
 En ATS, asigna también los botones 24 (retardador −) y 25 (retardador +).
 
+## Volante
+
+Los ajustes están en el tablero, en la pestaña *JUEGO*:
+
+- **GIRO DEL VOLANTE:** 360°, 540°, 720° o 900° de tope a tope. De fábrica, 540° (270° por lado), también al actualizar. Con cualquiera, el tope manda el 100 % del eje y el dibujo gira lo mismo que tu dedo. Con menos giro, el camión responde con menos movimiento.
+- **REGRESO AL CENTRO:** NORMAL (700° por segundo) o RÁPIDO (1200°). De fábrica, NORMAL.
+- Los dos quedan guardados. Solo se cambian con el volante suelto y centrado; si no, la app lo avisa.
+- Si se pierde la señal, la PC centra el volante de inmediato, sin importar el ajuste.
+
+![Ajustes del volante](docs/capturas/pagina-6-juego.jpg)
+
 ## Tablero
 
-Las pestañas de abajo cambian de página; también puedes deslizar el dedo.
+Las pestañas de abajo cambian de página; también puedes deslizar el dedo. Cada función está en una sola pestaña. El retardador está además en la placa de la caja, para usarlo mientras manejas.
 
 | | |
 |---|---|
@@ -196,14 +214,14 @@ Las pestañas de abajo cambian de página; también puedes deslizar el dedo.
 | ![Cámaras y radio](docs/capturas/pagina-5-camaras-y-radio.jpg) | ![Juego](docs/capturas/pagina-6-juego.jpg) |
 
 - **Interruptores deslizantes,** de metal con botón negro: limpiaparabrisas, retardador y freno de motor. Arriba dicen el estado: APAGADO, NIVEL 1, NIVEL 2… Desliza o toca un número; se manda al soltar el dedo. Sobre ellos, mover el dedo no cambia de página.
-- **Perilla de luces,** en *LUCES Y CLIMA*: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Gírala, toca un estado o toca el centro para pasar al siguiente. Usa los botones 42, 43, 44 y 17; asígnalos en ATS. En *PRINCIPAL*, LUCES es una perilla chica que avanza un estado por toque con el botón 16, como la tecla de luces del juego.
+- **Perilla de luces,** en *LUCES Y CLIMA*: gira entre OFF, POSICIÓN, BAJAS y ALTAS. Gírala o toca un estado: usa los botones 42, 43, 44 y 17; asígnalos en ATS. Tocar el centro pasa a la siguiente luz con el botón 16, como la tecla de luces del juego, sin llegar a ALTAS.
 - **Limpiaparabrisas:** apagado y cuatro niveles. Algunos camiones pueden tener menos niveles.
 - **Luces de los botones:** el juego no avisa el estado: la luz de cada botón es lo último que se tocó en la app.
 - **Botones apagados:** si vJoy tiene menos de 128 botones, los que no alcanzan se ven apagados.
 
 # Instalación
 
-> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.6 o más nueva no funciona con un programa de la 1.5 o anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
+> **¿Ya tenías una versión anterior?** Actualiza **juntos** el APK y el `.exe`, y pon **128 botones** en vJoy. La app 1.10 no funciona con un programa de la 1.9 o anterior. El programa nuevo sí acepta las apps anteriores. El APK lleva la misma firma, así que se instala encima sin desinstalar. Los botones 1 a 32 no cambian: lo que ya asignaste en ATS sigue valiendo.
 
 ## 1. En la PC (una sola vez)
 1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
@@ -275,16 +293,16 @@ Estos son iguales en todas las cajas. **(M)** es *mantener*: el botón sigue pul
 | 13 | FRENO DE PARQUEO | Freno de parqueo |
 | 14 | AIRE DEL REMOLQUE | Suministro de aire del remolque |
 | 15 | MOTOR | Encender y apagar el motor |
-| 16 | LUCES | Cambiar luces |
-| 17 | ALTAS, y ALTAS en la perilla de luces | Luces altas |
+| 16 | Centro de la perilla de luces | Cambiar luces |
+| 17 | ALTAS, en la perilla de luces | Luces altas |
 | 18 | EMERGENCIA | Intermitentes |
 | 19 | SIGUIENTE NIVEL, en LUCES Y CLIMA | Limpiaparabrisas: siguiente nivel |
 | 20 | ENGANCHE | Enganchar remolque (M) |
 | 21 | CÁMARA | Cambiar cámara (M) |
 | 22 | MAPA | Mapa (M) |
 | 23 | ACTIVAR | Activar (M) |
-| 24 | RETARDER − | Retardador: bajar un nivel |
-| 25 | RETARDER + | Retardador: subir un nivel |
+| 24 | RETARDADOR − | Retardador: bajar un nivel |
+| 25 | RETARDADOR + | Retardador: subir un nivel |
 | 26 | FRENO DE MOTOR 1 a 3 | Freno de motor: subir |
 | 27 | FRENO DE MOTOR OFF a 2 | Freno de motor: bajar |
 | 28 | CRUCERO | Control de crucero |
@@ -297,13 +315,13 @@ En una caja sin retardador, 24 y 25 se mantienen mientras los pisas.
 
 | Botón | Función | Nombre interno en ATS | Página |
 |---|---|---|---|
-| 33 | Limpiaparabrisas apagado | `wipers0` | PRINCIPAL y LUCES Y CLIMA |
-| 34 | Limpiaparabrisas nivel 1 | `wipers1` | PRINCIPAL y LUCES Y CLIMA |
-| 35 | Limpiaparabrisas nivel 2 | `wipers2` | PRINCIPAL y LUCES Y CLIMA |
-| 36 | Limpiaparabrisas nivel 3 | `wipers3` | PRINCIPAL y LUCES Y CLIMA |
-| 37 | Limpiaparabrisas nivel 4 | `wipers4` | PRINCIPAL y LUCES Y CLIMA |
+| 33 | Limpiaparabrisas apagado | `wipers0` | LUCES Y CLIMA |
+| 34 | Limpiaparabrisas nivel 1 | `wipers1` | LUCES Y CLIMA |
+| 35 | Limpiaparabrisas nivel 2 | `wipers2` | LUCES Y CLIMA |
+| 36 | Limpiaparabrisas nivel 3 | `wipers3` | LUCES Y CLIMA |
+| 37 | Limpiaparabrisas nivel 4 | `wipers4` | LUCES Y CLIMA |
 | 38 | Limpiaparabrisas: bajar un nivel | `wipersback` | LUCES Y CLIMA |
-| 39 | Estrobos | `beacon` | PRINCIPAL |
+| 39 | Estrobos | `beacon` | LUCES Y CLIMA |
 | 40 | Luz interior | `cabinlight` | LUCES Y CLIMA |
 | 41 | Cambio de luces (M) | `lighthorn` | LUCES Y CLIMA |
 | 42 | Luces apagadas | `lightoff` | LUCES Y CLIMA (perilla) |
@@ -352,7 +370,7 @@ En una caja sin retardador, 24 y 25 se mantienen mientras los pisas.
 | 70 | Cortina derecha subir (M) | `winrshadeup` | CABINA |
 | 71 | Cortina derecha bajar (M) | `winrshadedwn` | CABINA |
 | 72 | Asistente de carril | `laneassist` | CABINA |
-| 73 | Retomar crucero | `cruiectrlres` | CABINA |
+| 73 | Retomar crucero | `cruiectrlres` | PRINCIPAL |
 | 74 | Pantalla del tablero | `display` | CABINA |
 | 75 | Pantalla multimedia | `infotainment` | CABINA |
 | 76 | Zoom del mapa del tablero | `dashmapzoom` | CABINA |
@@ -400,7 +418,32 @@ En una caja sin retardador, 24 y 25 se mantienen mientras los pisas.
 | 103 | Pausa | `pause` | JUEGO |
 | 104 | Captura de pantalla | `screenshot` | JUEGO |
 
-Del 105 al 128 están libres. El nombre interno es el que usa el archivo `controls.sii` del juego; en el menú sale traducido.
+**Nuevos en la 1.10**
+
+Algunos solo sirven si el camión o el remolque trae esa función.
+
+| Botón | Función | Nombre interno en ATS | Página |
+|---|---|---|---|
+| 105 | Freno de motor automático | `engbrakeauto` | FRENOS Y EJES |
+| 106 | Retardador automático | `retarderauto` | FRENOS Y EJES |
+| 107 | Mover ejes sí / no | `slideaxleman` | FRENOS Y EJES |
+| 108 | Ejes adelante (M) | `slideaxlefwd` | FRENOS Y EJES |
+| 109 | Ejes atrás (M) | `slideaxlebwd` | FRENOS Y EJES |
+| 110 | Sistema eléctrico | `engineelect` | PRINCIPAL |
+| 111 | Modo del crucero adaptativo | `accmode` | PRINCIPAL |
+| 112 | Modo del asistente de carril | `laneassmode` | CABINA |
+| 113 | Modo de potencia | `tranpwrmode` | PRINCIPAL |
+| 114 | Cámaras de estacionar | `parking_cams` | CÁMARAS Y RADIO |
+| 115 | Mirar a la izquierda (M) | `lookleft` | CÁMARAS Y RADIO |
+| 116 | Mirar a la derecha (M) | `lookright` | CÁMARAS Y RADIO |
+| 117 | Centrar cámara | `camreset` | CÁMARAS Y RADIO |
+| 118 | Radio favorita | `radiofav` | CÁMARAS Y RADIO |
+| 119 | Asistente de enganche | `acaquickr` | PRINCIPAL |
+| 120 | Modo foto | `photo_mode` | JUEGO |
+| 121 | Hablar en multijugador (M) | `mpptt` | PRINCIPAL |
+| 122 | Chat rápido | `quick_chat` | JUEGO |
+
+Del 123 al 128 están libres.
 
 ## Si algo falla
 - **El antivirus marca `Cabina18-PC.exe`:** puede ser una falsa alarma, porque el programa no tiene firma digital de pago y es poco conocido. No apagues el antivirus. Comprueba que tu archivo es el original: en PowerShell, `Get-FileHash .\Cabina18-PC.exe` debe dar lo mismo que `descargas/SHA256.txt`. Si no coincide, bórralo. Si coincide, envíalo a [Microsoft](https://www.microsoft.com/wdsi/filesubmission) para que lo revise, o compílalo tú.

@@ -271,11 +271,16 @@ func TestModelsMatchApp(t *testing.T) {
 
 // Las H de las Eaton de Otras, casilla por casilla, iguales a PlatesTest.kt.
 func TestEatonGrids(t *testing.T) {
-	for i, want := range map[int]string{0: "RH/RL /L 5/1 6/2 7/3 8/4", 1: "R3/R2/R1 5/1/LL1 6/2/L 7/3/LL2 8/4/",
-		2: "RH/RL/RDR 6/2/DR1 7/DR5/DR2 8/3/DR3 9/4/1 10/5/DR4", 7: "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/"} {
+	for i, want := range map[int]string{0: "RH/RL /L 5/1 7/3 | RH/RL /L 6/2 8/4", 1: "R3/R1 /LL1 /L 5/1 7/3 | R3/R2 /LL1 /LL2 6/2 8/4",
+		2: "RH/RDR /DR1 /DR3 6/DR4 8/DR5 10/4 | RH/RL /DR2 /1 7/2 9/3 10/5", 7: "R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/ | R3/R2/R1 5/1/LL 6/2/L 7/3/ 8/4/"} {
 		var all []string
-		for _, c := range models[other][i].grid(false) {
-			all = append(all, strings.Join(c, "/"))
+		for _, high := range []bool{false, true} {
+			if high {
+				all = append(all, "|")
+			}
+			for _, c := range models[other][i].grid(high) {
+				all = append(all, strings.Join(c, "/"))
+			}
 		}
 		if got := strings.Join(all, " "); got != want {
 			t.Errorf("%s: %s", models[other][i].id(), got)
@@ -338,12 +343,12 @@ func TestEveryAppPacket(t *testing.T) {
 		t.Skip("sin PAQUETES")
 	}
 	b, err := os.ReadFile(file)
-	if err != nil || len(b) < 500*packetSize4 || len(b)%packetSize4 != 0 {
+	if err != nil || len(b) < 500*packetSize5 || len(b)%packetSize5 != 0 {
 		t.Fatal(len(b), err)
 	}
-	for ; len(b) > 0; b = b[packetSize4:] {
-		if s, err := decode(b[:packetSize4]); err != nil {
-			t.Errorf("rechazó %v", b[:packetSize4])
+	for ; len(b) > 0; b = b[packetSize5:] {
+		if s, err := decode(b[:packetSize5]); err != nil {
+			t.Errorf("rechazó %v", b[:packetSize5])
 		} else if s.Sequential && s.Buttons.without(bits(2, 31, 32)) != (mask{}) {
 			t.Errorf("botón de la H en secuencial: %+v", s)
 		}
