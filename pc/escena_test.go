@@ -19,19 +19,26 @@ func demo() Look {
 	return l
 }
 
+// capture guarda la ventana si se pidió CAPTURAS=carpeta.
+func capture(t *testing.T, s *scene, name string) {
+	dir := os.Getenv("CAPTURAS")
+	if dir == "" {
+		return
+	}
+	f, err := os.Create(dir + "/" + name + ".png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	png.Encode(f, s.img)
+}
+
 // Con CAPTURAS=carpeta guarda cada vista para revisarla a ojo.
 func TestScene(t *testing.T) {
 	s := newScene(.75)
 	save := func(name string, v Look) []byte {
 		s.paint(v)
-		if dir := os.Getenv("CAPTURAS"); dir != "" {
-			f, err := os.Create(dir + "/" + name + ".png")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			png.Encode(f, s.img)
-		}
+		capture(t, s, name)
 		return append([]byte(nil), s.img.Pix...)
 	}
 	click := func(x, y float64) string { return s.hit(int(x*s.scale), int(y*s.scale)) }

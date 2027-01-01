@@ -18,7 +18,9 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     var screen = Screen.CABIN
         set(v) { if (field != v) { dropFingers(); field = v; invalidate() } }
+    /** Al perder la señal se suelta lo que estaba sostenido, aunque el dedo siga ahí. */
     var connected = false
+        set(v) { if (field && !v) cab.held.clear(); field = v }
     /** Botones que tiene vJoy; 0 mientras no se sabe. */
     var buttons = 0
     /** Caja cuyos modelos se muestran en la pantalla MODELS. */
@@ -31,7 +33,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     private val resync = Runnable { tick(); cab.resync(); say("Caja emparejada en N") }
 
     /** Lo que hace un dedo desde que toca hasta que se levanta. */
-    private class Grip(val move: (Float, Float) -> Unit = { _, _ -> }, val up: () -> Unit = {})
+    internal class Grip(val move: (Float, Float) -> Unit = { _, _ -> }, /** Cuando no se levantó: cambio de página, salida o gesto cancelado. */ val drop: (() -> Unit)? = null, val up: () -> Unit = {})
     private val grips = HashMap<Int, Grip>()
     private val busy = HashSet<String>()
 
@@ -39,17 +41,22 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
     private val narrow = resources.getFont(R.font.barlow_condensed_bold)
     private val plateFont = resources.getFont(R.font.plate_bold)
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    internal val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val vivid = Paint(pic).apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.5f) }) }
+    internal val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    internal val vivid = Paint(pic).apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.5f) }) }
     private val bitmaps = HashMap<Int, Bitmap>()
     private val dst = RectF()
     private val path = Path()
 
+    private val dash = Dash(this, cab)
+
     init { isHapticFeedbackEnabled = true }
 
-    private fun bmp(id: Int) = bitmaps.getOrPut(id) { BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false }).also { it.setHasMipMap(true) } }
+    /** vJoy no tiene ese botón: el control se ve apagado y no hace nada. */
+    internal fun missing(b: Int) = buttons in 1 until b
+
+    internal fun bmp(id: Int) = bitmaps.getOrPut(id) { BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false }).also { it.setHasMipMap(true) } }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         scale = minOf(w / W, h / H); ox = (w - W * scale) / 2; oy = (h - H * scale) / 2
@@ -60,22 +67,22 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     override fun onDraw(c: Canvas) {
         c.drawColor(BACK)
         c.translate(ox, oy); c.scale(scale, scale); c.clipRect(0f, 0f, W, H)
-        when (screen) { Screen.CABIN -> drawCabin(c); Screen.DASH -> drawDash(c); Screen.BOXES -> drawBoxes(c); Screen.MODELS -> drawModels(c) }
+        when (screen) { Screen.CABIN -> drawCabin(c); Screen.DASH -> dash.draw(c); Screen.BOXES -> drawBoxes(c); Screen.MODELS -> drawModels(c) }
         if (notice != "" && SystemClock.uptimeMillis() < noticeEnd) {
             box(c, 217f, 176f, 697f, 236f, 14f, 0xF017181B.toInt()); frame(c, 217f, 176f, 697f, 236f, 14f, 2f, AMBER)
             text(c, notice, 457f, 206f, 27f, CREAM)
         }
     }
 
-    private fun img(c: Canvas, id: Int, x: Float, y: Float, w: Float, h: Float, paint: Paint = pic) {
+    internal fun img(c: Canvas, id: Int, x: Float, y: Float, w: Float, h: Float, paint: Paint = pic) {
         dst.set(x, y, x + w, y + h); c.drawBitmap(bmp(id), null, dst, paint)
     }
-    private fun text(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, font: Typeface = narrow, align: Paint.Align = Paint.Align.CENTER) {
+    internal fun text(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, font: Typeface = narrow, align: Paint.Align = Paint.Align.CENTER) {
         t.typeface = font; t.textSize = size; t.color = color; t.textAlign = align
         c.drawText(s, x, cy + size * .355f, t)
     }
-    private fun box(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, color: Int) { p.style = Paint.Style.FILL; p.color = color; c.drawRoundRect(l, top, r, b, radius, radius, p) }
-    private fun frame(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, width: Float, color: Int) {
+    internal fun box(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, color: Int) { p.style = Paint.Style.FILL; p.color = color; c.drawRoundRect(l, top, r, b, radius, radius, p) }
+    internal fun frame(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, width: Float, color: Int) {
         p.style = Paint.Style.STROKE; p.strokeWidth = width; p.color = color; val i = width / 2
         c.drawRoundRect(l + i, top + i, r - i, b - i, radius - i, radius - i, p)
     }
@@ -90,12 +97,12 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         }
         text(c, line, x, cy, size, color, align = Paint.Align.LEFT)
     }
-    private fun shadow(c: Canvas, x: Float, y: Float, r: Float) {
+    internal fun shadow(c: Canvas, x: Float, y: Float, r: Float) {
         p.style = Paint.Style.FILL; p.color = Color.BLACK // el alfa del color también afecta al degradado
         p.shader = RadialGradient(x, y, r, intArrayOf(0xF0000000.toInt(), 0xB0000000.toInt(), 0), floatArrayOf(0f, .72f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(x, y, r, p); p.shader = null
     }
-    private fun icon(c: Canvas, id: Int, cx: Float, cy: Float, size: Float, color: Int) {
+    internal fun icon(c: Canvas, id: Int, cx: Float, cy: Float, size: Float, color: Int) {
         val d = context.getDrawable(id)!!.mutate(); d.setTint(color)
         d.setBounds((cx - size / 2).toInt(), (cy - size / 2).toInt(), (cx + size / 2).toInt(), (cy + size / 2).toInt()); d.draw(c)
     }
@@ -524,46 +531,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         }
     }
 
-    private class Rocker(val button: Int, val label: String, val icon: Int, val hold: Boolean)
-    private val rockers = listOf(
-        Rocker(Btn.LIGHTS, "LUCES", R.drawable.ic_luces, false), Rocker(Btn.HIGH, "ALTAS", R.drawable.ic_altas, false),
-        Rocker(Btn.HAZARD, "EMERGENCIA", R.drawable.ic_emer, false), Rocker(Btn.WIPERS, "LIMPIADOR", R.drawable.ic_limpia, false),
-        Rocker(Btn.ATTACH, "ENGANCHE", R.drawable.ic_eng, true), Rocker(Btn.CAMERA, "CÁMARA", R.drawable.ic_cam, true),
-        Rocker(Btn.MAP, "MAPA", R.drawable.ic_mapa, true), Rocker(Btn.ACTIVATE, "ACTIVAR", R.drawable.ic_act, true),
-        Rocker(Btn.AIR_HORN, "CORNETA", R.drawable.ic_aire, true), Rocker(Btn.RET_DOWN, "RETARDER −", R.drawable.ic_rm, true),
-        Rocker(Btn.RET_UP, "RETARDER +", R.drawable.ic_rp, true), Rocker(0, "VOLANTE", R.drawable.ic_volante, true))
-    private fun rockerX(i: Int) = 192 + (i % 4) * 124.75f
-    private fun rockerY(i: Int) = 11 + (i / 4) * 134f
-
-    private fun lit(b: Int) = b in cab.on || b in cab.held
-
-    private fun drawDash(c: Canvas) {
-        img(c, R.drawable.bg2, 0f, 0f, W, H)
-        valve(c, 13f, "FRENO DE PARQUEO", Btn.PARK, R.drawable.park, vivid)
-        valve(c, 212f, "AIRE DEL REMOLQUE", Btn.TRAILER, R.drawable.trail, pic)
-        rockers.forEachIndexed { i, r ->
-            val x = rockerX(i); val y = rockerY(i); val on = lit(r.button); val color = if (on || r.button == 0) AMBER else CREAM
-            box(c, x + 1, y + 5, x + 114, y + 127, 14f, 0x90000000.toInt())
-            img(c, if (on) R.drawable.rocker_on else R.drawable.rocker_off, x, y, 115f, 122f)
-            icon(c, r.icon, x + 57.5f, y + 56, 36f, color); text(c, r.label, x + 57.5f, y + 91, 17f, color)
-        }
-        val run = Btn.ENGINE in cab.on
-        shadow(c, 765f, 105f, 72f); img(c, if (run) R.drawable.motor_on else R.drawable.motor_off, 704f, 37f, 122f, 122f)
-        text(c, "MOTOR", 765f, 98f, 20f, Color.WHITE)
-        if (run) { text(c, "EN", 864f, 88f, 17f, AMBER); text(c, "MARCHA", 864f, 107f, 17f, AMBER) } else text(c, "APAGADO", 864f, 98f, 17f, CREAM)
-        text(c, "FRENO DE MOTOR", 702f, 213f, 16f, CREAM, align = Paint.Align.LEFT)
-        for (i in 0..3) key(c, 702 + i * 49f, 230f, 43f, if (i == 0) "OFF" else "$i", cab.jake == i)
-        text(c, "CRUCERO", 702f, 321f, 16f, CREAM, align = Paint.Align.LEFT)
-        key(c, 702f, 338f, 52f, "−", lit(Btn.CRUISE_DOWN)); key(c, 760f, 338f, 74f, if (lit(Btn.CRUISE)) "ON" else "OFF", lit(Btn.CRUISE)); key(c, 840f, 338f, 52f, "+", lit(Btn.CRUISE_UP))
-    }
-
-    private fun valve(c: Canvas, y: Float, name: String, b: Int, id: Int, paint: Paint) {
-        val on = b in cab.on; val k = if (on) 60f else 52f
-        text(c, name, 97f, y + 20, 17f, CREAM)
-        shadow(c, 97f, y + 93 + if (on) 12 else 3, k * .95f); img(c, id, 97 - k, y + 93 - k, 2 * k, 2 * k, paint)
-        text(c, if (on) "PUESTO" else "SUELTO", 97f, y + 168, 17f, if (on) AMBER else CREAM)
-    }
-    private fun key(c: Canvas, x: Float, y: Float, w: Float, s: String, on: Boolean, h: Float = 46f) {
+    internal fun key(c: Canvas, x: Float, y: Float, w: Float, s: String, on: Boolean, h: Float = 46f) {
         box(c, x, y + 3, x + w, y + h + 4, 9f, 0xA0000000.toInt())
         p.style = Paint.Style.FILL; p.color = Color.BLACK // el alfa del color también afecta al degradado
         p.shader = LinearGradient(0f, y, 0f, y + h, if (on) 0xFFFFC566.toInt() else 0xFF3B3C3F.toInt(), if (on) 0xFFF09A1C.toInt() else 0xFF222325.toInt(), Shader.TileMode.CLAMP)
@@ -581,7 +549,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
                 val g = when (screen) {
-                    Screen.CABIN -> grabCabin(x(i), y(i)); Screen.DASH -> grabDash(x(i), y(i))
+                    Screen.CABIN -> grabCabin(x(i), y(i)); Screen.DASH -> dash.grab(x(i), y(i))
                     Screen.BOXES -> grabBoxes(x(i), y(i)); Screen.MODELS -> grabModels(x(i), y(i))
                 }
                 if (g != null) grips[e.getPointerId(i)] = g
@@ -594,24 +562,24 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         return true
     }
 
-    fun dropFingers() { grips.values.toList().forEach { it.up() }; grips.clear(); busy.clear(); cab.releaseAll() }
+    fun dropFingers() { val all = grips.values.toList(); grips.clear(); all.forEach { (it.drop ?: it.up)() }; busy.clear(); cab.releaseAll() }
 
     /** Un control, un dedo: el segundo dedo sobre el mismo control se ignora. */
-    private fun own(name: String, g: () -> Grip): Grip? {
+    internal fun own(name: String, g: () -> Grip): Grip? {
         if (!busy.add(name)) return null
         val inner = g()
-        return Grip(inner.move) { busy.remove(name); inner.up() }
+        return Grip(inner.move, { busy.remove(name); (inner.drop ?: inner.up)() }) { busy.remove(name); inner.up() }
     }
-    private fun tick() { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
-    private fun tap(action: () -> Unit): Grip { tick(); action(); return Grip() }
-    private fun hold(b: Int): Grip? = own("b$b") { tick(); cab.held.add(b); Grip(up = { cab.held.remove(b) }) }
+    internal fun tick() { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+    internal fun tap(action: () -> Unit): Grip { tick(); action(); return Grip() }
+    internal fun hold(b: Int): Grip? = own("b$b") { tick(); cab.held.add(b); Grip(up = { cab.held.remove(b) }) }
 
     private fun pedal(name: String, gas: Boolean, y0: Float, set: (Float) -> Unit) = own(name) {
         val mv = { _: Float, y: Float -> set(((391 - pedalHeight(gas) / 2 - y) / pedalTravel(gas)).coerceIn(0f, 1f)) }
         mv(0f, y0); Grip(mv) { set(0f) }
     }
 
-    private fun say(s: String) { notice = s; noticeEnd = SystemClock.uptimeMillis() + 2500; invalidate() }
+    internal fun say(s: String) { notice = s; noticeEnd = SystemClock.uptimeMillis() + 2500; invalidate() }
     /** Vuelve una pantalla atrás en la elección de caja; false si no estaba ahí. */
     fun back(): Boolean {
         screen = when (screen) { Screen.BOXES -> Screen.CABIN; Screen.MODELS -> Screen.BOXES; else -> return false }
@@ -708,7 +676,7 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             x < 157 -> tap { cab.turnSignal(Btn.LEFT) }
             x < 261 -> tap(onConnectionTap)
             x < 329 -> tap { cab.turnSignal(Btn.RIGHT) }
-            else -> tap { screen = Screen.DASH }
+            else -> tap { cab.page = Page.MAIN; screen = Screen.DASH }
         }
         hypot(x - WX, y - WY) < 50 -> hold(Btn.HORN)
         hypot(x - WX, y - WY) < 165 -> own("wheel") {
@@ -717,22 +685,6 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         else -> null
     }
     private fun bearing(x: Float, y: Float) = Math.toDegrees(atan2((y - WY).toDouble(), (x - WX).toDouble())).toFloat()
-
-    private fun grabDash(x: Float, y: Float): Grip? {
-        if (x < 187) return tap { cab.toggle(if (y < 206) Btn.PARK else Btn.TRAILER) }
-        if (x < 687) {
-            val i = ((y - 5) / 134).toInt().coerceIn(0, 2) * 4 + ((x - 187) / 124.75f).toInt().coerceIn(0, 3)
-            val r = rockers[i]
-            return when { r.button == 0 -> tap { screen = Screen.CABIN }; r.hold -> hold(r.button); else -> tap { cab.toggle(r.button) } }
-        }
-        return when {
-            y < 189 -> tap { cab.toggle(Btn.ENGINE) }
-            y < 297 -> tap { cab.setJake(((x - 699) / 49).toInt().coerceIn(0, 3)) }
-            x < 757 -> hold(Btn.CRUISE_DOWN)
-            x < 837 -> tap { cab.toggle(Btn.CRUISE) }
-            else -> hold(Btn.CRUISE_UP)
-        }
-    }
 
     companion object {
         const val W = 915f; const val H = 412f
@@ -743,9 +695,9 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         private const val SILVER = 0xFFB4B7BC.toInt(); private const val GAP = 0xFF303236.toInt()
         private const val GRID_T = 101f; private const val GRID_H = 242f; private const val GRID_Y = 222f; private const val GRID_TOP = 138f; private const val GRID_BOTTOM = 306f
         private val STEPX = listOf(440f, 496f, 552f); private val GATE_Y = listOf(87f, 206.5f, 326f)
-        private const val CHROME = 0xFF8B8E93.toInt()
-        private const val BACK = 0xFF1A0D08.toInt(); private const val INK = 0xFF0B0B0C.toInt(); private const val CREAM = 0xFFF6EFE4.toInt()
-        private const val AMBER = 0xFFFFB640.toInt(); private const val DIM = 0xFFA9ABAF.toInt(); private const val GREEN = 0xFF5DFF97.toInt(); private const val RED = 0xFFFF4A3D.toInt()
+        internal const val CHROME = 0xFF8B8E93.toInt()
+        private const val BACK = 0xFF1A0D08.toInt(); internal const val INK = 0xFF0B0B0C.toInt(); internal const val CREAM = 0xFFF6EFE4.toInt()
+        internal const val AMBER = 0xFFFFB640.toInt(); internal const val DIM = 0xFFA9ABAF.toInt(); private const val GREEN = 0xFF5DFF97.toInt(); private const val RED = 0xFFFF4A3D.toInt()
         private fun pedalHeight(gas: Boolean) = if (gas) 156f else 112f
         private fun pedalTravel(gas: Boolean) = if (gas) 168f else 212f
     }

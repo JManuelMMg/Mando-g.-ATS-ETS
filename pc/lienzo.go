@@ -85,14 +85,7 @@ func (c *canvas) sprite(name string, w, h float64, tint uint32) *image.RGBA {
 	if s := c.sprites[k]; s != nil {
 		return s
 	}
-	b, err := files.ReadFile("recursos/" + name)
-	if err != nil {
-		panic(err)
-	}
-	src, _, err := image.Decode(bytes.NewReader(b))
-	if err != nil {
-		panic(err)
-	}
+	src := c.source(name)
 	s := image.NewRGBA(image.Rect(0, 0, k.w, k.h))
 	xdraw.CatmullRom.Scale(s, s.Bounds(), src, src.Bounds(), draw.Src, nil)
 	if tint != 0 {
@@ -106,6 +99,20 @@ func (c *canvas) sprite(name string, w, h float64, tint uint32) *image.RGBA {
 	c.sprites[k] = s
 	return s
 }
+
+func (c *canvas) source(name string) image.Image {
+	b, err := files.ReadFile("recursos/" + name)
+	if err != nil {
+		panic(err)
+	}
+	src, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		panic(err)
+	}
+	return src
+}
+
+func solid(c uint32) image.Image { return image.NewUniform(argb(c)) }
 
 func saturate(m *image.RGBA, k float64) {
 	for i := 0; i < len(m.Pix); i += 4 {
@@ -124,6 +131,28 @@ func (c *canvas) pt(x, y float64) image.Point {
 func (c *canvas) pic(name string, x, y, w, h float64) { c.tinted(name, x, y, w, h, 0) }
 func (c *canvas) tinted(name string, x, y, w, h float64, tint uint32) {
 	s := c.sprite(name, w, h, tint)
+	draw.Draw(c.img, s.Bounds().Add(c.pt(x, y)), s, image.Point{}, draw.Over)
+}
+
+// wide pinta un botón de tablero estirado: las esquinas y la luz, entre los 153 y 303 de
+// los 456 puntos de ancho, conservan su forma.
+func (c *canvas) wide(name string, x, y, w, h float64) {
+	k := spriteKey{name + "|", int(math.Round(w * c.scale)), int(math.Round(h * c.scale)), 0}
+	s := c.sprites[k]
+	if s == nil {
+		src := c.source(name)
+		b := src.Bounds()
+		z := float64(k.h) / float64(b.Dy())
+		side := (float64(k.w) - 270*z) / 2
+		from := [6]int{0, 60, 153, 303, 396, b.Dx()}
+		at := [6]float64{0, 60 * z, 60*z + side, 210*z + side, 210*z + 2*side, float64(k.w)}
+		s = image.NewRGBA(image.Rect(0, 0, k.w, k.h))
+		for i := range 5 {
+			to := image.Rect(int(math.Round(at[i])), 0, int(math.Round(at[i+1])), k.h)
+			xdraw.CatmullRom.Scale(s, to, src, image.Rect(from[i], 0, from[i+1], b.Dy()), draw.Src, nil)
+		}
+		c.sprites[k] = s
+	}
 	draw.Draw(c.img, s.Bounds().Add(c.pt(x, y)), s, image.Point{}, draw.Over)
 }
 

@@ -71,9 +71,9 @@ class CabinViewTest {
         v.screen = CabinView.Screen.DASH; shot("tablero")
         press(0, 97f, 100f); lift(0); assertFalse(Btn.PARK in cab.on)
         press(0, 765f, 98f); lift(0); assertTrue(Btn.ENGINE in cab.on)
-        press(0, 820f, 250f); lift(0); assertEquals(2, cab.jake)
-        press(0, 250f, 330f); assertTrue(Btn.AIR_HORN in cab.held); shot("tablero_activo"); lift(0); assertTrue(cab.held.isEmpty())
-        press(0, 620f, 340f); lift(0); assertEquals(CabinView.Screen.CABIN, v.screen)
+        press(0, 820f, 222f); lift(0); assertEquals(2, cab.jake)
+        press(0, 336f, 296f); assertTrue(Btn.AIR_HORN in cab.held); shot("tablero_activo"); lift(0); assertTrue(cab.held.isEmpty())
+        press(0, 60f, 388f); lift(0); assertEquals(CabinView.Screen.CABIN, v.screen)
     }
     @Test fun `pantallas de otras proporciones`() { shot("reposo"); size(2400, 1080); shot("20x9"); size(1920, 1200); shot("tableta") }
     private fun tap(x: Float, y: Float) { press(0, x, y); lift(0) }

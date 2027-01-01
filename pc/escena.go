@@ -58,7 +58,7 @@ func newScene(scale float64) *scene {
 	s.pic("bg1.webp", 0, 0, sceneW, screenH)
 	s.fixed()
 	s.oy = headH + screenH
-	s.pic("bg2.webp", 0, 0, sceneW, screenH)
+	s.box(0, 0, sceneW, screenH, 0, ink)
 	clear(s.sprites) // los fondos ya no hacen falta aparte
 	s.oy = 0
 	s.bands = [3]band{{top: 0, bottom: headH}, {top: headH, bottom: headH + screenH}, {top: headH + screenH, bottom: sceneH}}
@@ -528,59 +528,6 @@ func (s *scene) halves(x, cy, step float64, col uint32, high bool) {
 		}
 		s.fill(p, image.NewUniform(argb(col)))
 	}
-}
-
-// ---------- Tablero ----------
-
-var rockers = [11]struct {
-	button      int
-	label, icon string
-}{
-	{16, "LUCES", "luces"}, {17, "ALTAS", "altas"}, {18, "EMERGENCIA", "emer"}, {19, "LIMPIADOR", "limpia"},
-	{20, "ENGANCHE", "eng"}, {21, "CÁMARA", "cam"}, {22, "MAPA", "mapa"}, {23, "ACTIVAR", "act"},
-	{10, "CORNETA", "aire"}, {24, "RETARDER −", "rm"}, {25, "RETARDER +", "rp"},
-}
-
-// dash enseña los toques. El teléfono no dice si un interruptor quedó encendido, así
-// que aquí no se escribe PUESTO, EN MARCHA ni el nivel del freno de motor.
-func (s *scene) dash(v Look) {
-	s.valve(13, "FRENO DE PARQUEO", "park.webp", v.lit(13))
-	s.valve(212, "AIRE DEL REMOLQUE", "trail.webp", v.lit(14))
-	for i := range 12 {
-		x, y := 192+float64(i%4)*124.75, 11+float64(i/4)*134
-		s.box(x+1, y+5, x+114, y+127, 14, 0x90000000)
-		if i == len(rockers) { // en la app, este vuelve al volante
-			s.pic("rocker_off.webp", x, y, 115, 122)
-			s.tinted("ic_volante.png", x+39.5, y+38, 36, 36, amber)
-			s.text("VOLANTE", x+57.5, y+91, 17, amber, s.narrow, center)
-			continue
-		}
-		r := rockers[i]
-		on := v.lit(r.button)
-		s.pic(map[bool]string{true: "rocker_on.webp", false: "rocker_off.webp"}[on], x, y, 115, 122)
-		s.tinted("ic_"+r.icon+".png", x+39.5, y+38, 36, 36, pick(on, amber, cream))
-		s.text(r.label, x+57.5, y+91, 17, pick(on, amber, cream), s.narrow, center)
-	}
-	s.shadow(765, 105, 72)
-	s.pic(map[bool]string{true: "motor_on.webp", false: "motor_off.webp"}[v.lit(15)], 704, 37, 122, 122)
-	s.text("MOTOR", 765, 98, 20, white, s.narrow, center)
-	s.text("FRENO DE MOTOR", 702, 213, 16, cream, s.narrow, left)
-	s.key(702, 230, 92, 46, "−", 26, v.lit(27))
-	s.key(800, 230, 92, 46, "+", 26, v.lit(26))
-	s.text("CRUCERO", 702, 321, 16, cream, s.narrow, left)
-	s.key(702, 338, 52, 46, "−", 26, v.lit(29))
-	s.key(760, 338, 74, 46, "ON/OFF", 20, v.lit(28))
-	s.key(840, 338, 52, 46, "+", 26, v.lit(30))
-}
-
-func (s *scene) valve(y float64, name, img string, on bool) {
-	k, drop := 56., 6.
-	if on {
-		k, drop = 60, 12
-	}
-	s.text(name, 97, y+20, 17, pick(on, amber, cream), s.narrow, center)
-	s.shadow(97, y+93+drop, k*.95)
-	s.pic(img, 97-k, y+93-k, 2*k, 2*k)
 }
 
 func (s *scene) key(x, y, w, h float64, name string, size float64, on bool) {

@@ -28,6 +28,12 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     val on = mutableSetOf(Btn.PARK, Btn.TRAILER)
     /** Botones sostenidos mientras el dedo está encima. */
     val held = mutableSetOf<Int>()
+    /** Lo último que se tocó en la app: el juego no avisa. Limpiaparabrisas de 0 a 4, luces 0 apagadas, 1 posición y 2 bajas, y cámara. */
+    var wipers = 0; private set
+    var lights = 0; private set
+    private var camera = 0
+    /** Página del tablero que se ve, para que la PC muestre la misma. */
+    var page = Page.MAIN
     private var seq = 0
 
     val gear: String get() = when {
@@ -97,6 +103,28 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     fun manual(up: Boolean) { shifts.add(if (up) Btn.SHIFT_UP else Btn.SHIFT_DOWN) }
 
     fun toggle(button: Int) { if (!on.remove(button)) on.add(button); pulses.press(button) }
+    fun setWipers(level: Int) { wipers = level; pulses.press(Page.WIPER_OFF + level) }
+    /** Un toque a un botón del tablero que no se mantiene. */
+    fun tap(c: Control) {
+        when (c.button) {
+            // Los de un paso también mueven el selector que va al lado.
+            Btn.WIPERS -> wipers = (wipers + 1) % (Page.WIPER_LEVELS + 1)
+            Page.WIPER_BACK -> wipers = maxOf(wipers - 1, 0)
+            Btn.LIGHTS -> lights = (lights + 1) % 3
+            in Page.LIGHTS_OFF..Page.LIGHTS_OFF + 2 -> lights = c.button - Page.LIGHTS_OFF
+            in Page.CAMERAS -> camera = c.button
+        }
+        if (c.kind == Kind.SWITCH) toggle(c.button) else pulses.press(c.button)
+    }
+    /** Lo que se ve encendido: lo que quedó puesto, lo sostenido y el toque en marcha. */
+    fun lit(b: Int) = b in stay() || b in held || pulses.has(b)
+    /** Luces que se quedan, por lo último que se tocó. */
+    private fun stay() = Mask(*on.toIntArray()).apply {
+        if (signal != 0) add(signal)
+        if (camera != 0) add(camera)
+        if (lights != 0) add(Btn.LIGHTS)
+        add(Page.WIPER_OFF + wipers); add(Page.LIGHTS_OFF + lights)
+    }
     fun turnSignal(button: Int) { signal = if (signal == button) 0 else button; pulses.press(button) }
     fun setJake(level: Int) {
         val d = level - jake
@@ -122,7 +150,6 @@ class Cab(choice: Choice = Choice.FACTORY, modes: Set<Box> = emptySet()) {
     private fun packet(pressed: Mask): ByteArray {
         if (choice.box.isH && !sequential) pressed.words[0] = pressed.words[0] or shifter.buttons()
         held.forEach(pressed::add)
-        val lights = Mask(*on.toIntArray()); if (signal != 0) lights.add(signal)
-        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, lights, choice.box.id, choice.modelNumber, sequential, 0, 0, 0, jake, gear)
+        return Packet.encode4(seq++, wheel.angle, gas, brake, clutch, pressed, stay(), choice.box.id, choice.modelNumber, sequential, 0, 0, page.ordinal, jake, gear)
     }
 }
