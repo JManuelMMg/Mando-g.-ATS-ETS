@@ -48,7 +48,7 @@ func openVJoy() (Pad, error) {
 	const fix = "Abre \"Configure vJoy\", dispositivo 1: marca los ejes X, Y, Z y Rx, pon 32 botones y pulsa Apply"
 	if n, err := call("GetVJDButtonNumber", device); err != nil {
 		return nil, err
-	} else if n < 30 {
+	} else if n < 32 {
 		return nil, fmt.Errorf("vJoy tiene %d botones y hacen falta 32. %s", n, fix)
 	}
 	for _, a := range axes {
@@ -97,7 +97,7 @@ func (v *vjoy) Apply(s State) error {
 			set(v.setAxis, now[i], device, a.id)
 		}
 	}
-	for b := 0; b < 30; b++ {
+	for b := 0; b < 32; b++ {
 		if n := s.Buttons >> b & 1; v.first || n != v.last.Buttons>>b&1 {
 			set(v.setBtn, uintptr(n), device, uintptr(b+1))
 		}

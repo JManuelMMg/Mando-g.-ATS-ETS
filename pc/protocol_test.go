@@ -35,7 +35,7 @@ func pkt(seq uint32, gas uint16, buttons uint32) []byte {
 // Los mismos bytes que comprueba la prueba de la app.
 func TestMatchesPhoneBytes(t *testing.T) {
 	s, err := decode([]byte{67, 49, 56, 1, 0, 0, 1, 2, 128, 0, 255, 255, 0, 0, 128, 0, 128, 0, 0, 1})
-	if want := (State{258, 32768, 65535, 0, 32768, 1<<31 | 1}); err != nil || s != want {
+	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: 1<<31 | 1, Box: eaton18, Gear: "R·L"}); err != nil || s != want {
 		t.Fatal(s, err)
 	}
 	if a := axisValues(s); a != [4]uintptr{16385, 32768, 1, 16385} {

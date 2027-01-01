@@ -14,13 +14,14 @@ const (
 	screenH = 412.
 	sceneH  = headH + 2*screenH
 
-	ink   = 0xFF0B0B0C
-	cream = 0xFFF6EFE4
-	amber = 0xFFFFB640
-	dim   = 0xFFA9ABAF
-	green = 0xFF5DFF97
-	red   = 0xFFFF4A3D
-	white = 0xFFFFFFFF
+	ink    = 0xFF0B0B0C
+	cream  = 0xFFF6EFE4
+	amber  = 0xFFFFB640
+	dim    = 0xFFA9ABAF
+	green  = 0xFF5DFF97
+	red    = 0xFFFF4A3D
+	white  = 0xFFFFFFFF
+	chrome = 0xFF8B8E93
 )
 
 // Look es todo lo que decide cómo se ve la ventana.
@@ -87,6 +88,9 @@ func (s *scene) zone(x, y, w, h float64, do string) {
 	b.zones = append(b.zones, zone{x, y, x + w, y + h, do})
 }
 
+// shifts son los botones de marcha de las cajas sin H: 1 a 3, 31 y 32.
+const shifts = 7 | 3<<30
+
 // paint pone la ventana al día y devuelve las filas que cambiaron.
 func (s *scene) paint(v Look) image.Rectangle {
 	type head struct {
@@ -101,11 +105,12 @@ func (s *scene) paint(v Look) image.Rectangle {
 	type cab struct {
 		wheel, gas, brake, clutch, slot int
 		gear                            string
+		box                             uint8
 		high, split, on                 bool
 		lit                             uint32
 	}
-	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11)}
-	var bottom any = v.Lit
+	var middle any = cab{v.Wheel, v.Gas, v.Brake, v.Clutch, v.Slot, v.Gear, v.Box, v.High, v.Split, v.Phone != "", v.Lit & (1<<8 | 1<<10 | 1<<11 | shifts)}
+	var bottom any = v.Lit &^ shifts
 	if v.Err != "" {
 		middle, bottom = v.Err, v.Err
 	} else if v.Open {
@@ -265,14 +270,21 @@ const (
 
 var cols = [3]float64{.18, .5, .82}
 
-// fixed pinta lo que no cambia nunca: la sombra del volante y el dibujo de la placa.
+// fixed pinta lo que no cambia nunca: la sombra del volante y el fondo de la placa.
 func (s *scene) fixed() {
 	for i := range 8 { // sombra del aro
 		w := 46 - float64(i)*5
 		s.frame(wheelX-131-w/2, wheelY+8-131-w/2, wheelX+131+w/2, wheelY+8+131+w/2, 131+w/2, w, 0x1C000000)
 	}
 	s.box(407, 17, 738, 395, 13, ink)
-	s.text("SPLITTER", 415, 60, 12, white, s.plate, left)
+}
+
+// plaque pinta lo fijo de la placa en H.
+func (s *scene) plaque(box uint8) {
+	if box == eaton10 {
+		s.text("EATON FULLER", 424, 47, 20, white, s.narrow, left)
+		s.text("10 VELOCIDADES", 424, 72, 20, amber, s.narrow, left)
+	}
 	s.text("RANGE", 595, 60, 12, white, s.plate, left)
 	s.box(417, 107, 728, 108, 0, 0xFF55575B)
 	s.box(gx+cols[0]*gw, gy-1.5, gx+cols[2]*gw, gy+1.5, 0, white)
@@ -301,10 +313,88 @@ func (s *scene) cabin(v Look) {
 	}
 	s.pic("hub.webp", wheelX-r, wheelY-r, 2*r, 2*r)
 	s.text("CLAXON", wheelX, wheelY, 17, pick(v.lit(9), amber, cream), s.narrow, center)
-	s.box(130, 382, 354, 394, 6, 0xFF0B0504)
-	x := wheelX + deg/450*98
+	s.box(170, 382, 314, 394, 6, 0xFF0B0504)
+	x := wheelX + deg/450*58
 	s.box(x-12, 384, x+12, 392, 4, amber)
-	s.lever(v)
+	s.chip(v.Box)
+	switch v.Box {
+	case sequential, other:
+		s.sequence(v)
+	case automatic:
+		s.selector(v)
+	default:
+		s.plaque(v.Box)
+		s.lever(v)
+	}
+}
+
+// chip dice qué caja usa el teléfono. El modelo de las secuenciales no viaja.
+func (s *scene) chip(box uint8) {
+	s.key(92, 350, 68, 47, "", 1, false)
+	top, name, size := "EATON", "", 23.
+	switch box {
+	case sequential:
+		top, name, size = "CAJA", "SECUENCIAL", 13.5
+	case automatic:
+		top, name = "AUTO", "R N D"
+	case eaton10:
+		name = "10"
+	case eaton13:
+		name = "13"
+	case eaton18:
+		name = "18"
+	case other:
+		top, name = "CAJA", "OTRA"
+	}
+	s.text(top, 126, 363, 15, cream, s.narrow, center)
+	s.text(name, 126, 383, size, amber, s.narrow, center)
+}
+
+const leverX, leverY, leverTravel = 653., 206., 72.
+
+// sequence es la palanca de subir y bajar, con las medidas de drawSequence en la app.
+func (s *scene) sequence(v Look) {
+	up, down, n := v.lit(31), v.lit(32), v.lit(2)
+	s.box(421, 31, 566, 195, 12, 0xFF000000)
+	s.frame(421, 31, 566, 195, 12, 2, chrome)
+	s.text("MARCHA", 493.5, 52, 17, dim, s.narrow, center)
+	s.text(v.Gear, 493.5, 124, 92, amber, s.narrow, center)
+	s.key(421, 211, 145, 166, "", 1, n)
+	s.text("N", 493.5, 281, 88, pick(n, ink, cream), s.narrow, center)
+	s.text("MANTÉN: EMPAREJAR", 493.5, 353, 16, pick(n, ink, dim), s.narrow, center)
+	s.triangle(leverX, 48, -1, pick(up, amber, cream))
+	s.text("SUBIR", leverX, 74, 20, pick(up, amber, cream), s.narrow, center)
+	s.triangle(leverX, 364, 1, pick(down, amber, cream))
+	s.text("BAJAR", leverX, 338, 20, pick(down, amber, cream), s.narrow, center)
+	s.box(leverX-11, leverY-100, leverX+11, leverY+100, 11, 0xFF000000)
+	s.frame(leverX-11, leverY-100, leverX+11, leverY+100, 11, 2, chrome)
+	y := leverY
+	if up && !down {
+		y -= leverTravel
+	} else if down && !up {
+		y += leverTravel
+	}
+	s.shadow(leverX, y+8, 58)
+	s.disc(leverX, y, 45, 0xFFD5D7D9)
+	s.pic("knob.webp", leverX-42, y-42, 84, 84)
+}
+
+func (s *scene) triangle(x, y, dir float64, col uint32) {
+	s.fill(new(path).move(x, y+dir*11).line(x-17, y-dir*11).line(x+17, y-dir*11), image.NewUniform(argb(col)))
+}
+
+// selector es la automática: R, N, D y cambio manual.
+func (s *scene) selector(v Look) {
+	for i, g := range [3]string{"R", "N", "D"} {
+		y, on := 31+float64(i)*118, v.Gear == g
+		s.key(421, y, 145, 110, g, 76, on)
+	}
+	for i, g := range [2][2]string{{"+", "SUBIR"}, {"−", "BAJAR"}} {
+		y, on := 31+float64(i)*177, v.lit(31+i)
+		s.key(582, y, 142, 169, "", 1, on)
+		s.text(g[0], 653, y+68, 96, pick(on, ink, cream), s.narrow, center)
+		s.text(g[1], 653, y+138, 20, pick(on, ink, cream), s.narrow, center)
+	}
 }
 
 func (s *scene) pedal(x float64, name string, pct int, gas bool) {
@@ -336,10 +426,25 @@ func (s *scene) arrow(cx, dir float64, on bool) {
 	s.fill(p, image.NewUniform(argb(pick(on, green, 0xFF8D8A86))))
 }
 
+// cells son las casillas de los botones 2 a 6: marcha de rango alto y de rango bajo.
+var cells = map[uint8][5][2]string{
+	eaton10: {{"6", "1"}, {"7", "2"}, {"8", "3"}, {"9", "4"}, {"10", "5"}},
+	eaton13: {{"L", "L"}, {"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}},
+	eaton18: {{"LO", "LO"}, {"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}},
+}
+
 func (s *scene) lever(v Look) {
-	s.text("H", 496, 45, 17, pick(v.Split, amber, dim), s.plate, center)
-	s.text("L", 496, 75, 17, pick(v.Split, dim, amber), s.plate, center)
-	s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 506, 24, 86, 73)
+	if v.Box != eaton10 {
+		const off = 0xFF4A4C50
+		live := v.Box == eaton18 || v.High && v.Slot != 1 // la de 13 solo divide de 5 a 8
+		s.text("SPLITTER", 415, 60, 12, pick(live, white, off), s.plate, left)
+		s.text("H", 496, 45, 17, pick(live, pick(v.Split, amber, dim), off), s.plate, center)
+		s.text("L", 496, 75, 17, pick(live, pick(v.Split, dim, amber), off), s.plate, center)
+		s.pic(map[bool]string{true: "split_h.webp", false: "split_l.webp"}[v.Split], 506, 24, 86, 73)
+		if !live {
+			s.box(506, 24, 592, 97, 0, 0xB00B0B0C)
+		}
+	}
 	s.text("HI", 661, 45, 17, pick(v.High, amber, dim), s.plate, center)
 	s.text("LO", 661, 75, 17, pick(v.High, dim, amber), s.plate, center)
 	s.pic(map[bool]string{true: "range_hi.webp", false: "range_lo.webp"}[v.High], 677, 20, 58, 81)
@@ -350,9 +455,8 @@ func (s *scene) lever(v Look) {
 	}
 
 	s.cell(cx[0], cellTop, v, 1, "", "")
-	s.cell(cx[0], cellBo, v, 2, "", "")
-	for i, n := range [4][2]string{{"5", "1"}, {"6", "2"}, {"7", "3"}, {"8", "4"}} {
-		s.cell(cx[1+i/2], []float64{cellTop, cellBo}[i%2], v, 3+i, n[0], n[1])
+	for i, n := range cells[v.Box] {
+		s.cell(cx[(i+1)/2], [2]float64{cellTop, cellBo}[(i+1)%2], v, i+2, n[0], n[1])
 	}
 
 	kx, ky := gx+.5*gw, gy
@@ -369,7 +473,7 @@ func (s *scene) lever(v Look) {
 func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 	here := v.Slot == n
 	top, bottom := pick(here && v.High, amber, white), pick(here && !v.High, amber, ink)
-	if n == 2 { // LO no tiene rango alto
+	if n > 1 && hi == lo { // LO y L no tienen rango alto
 		top = pick(here, amber, white)
 		bottom = top
 	}
@@ -380,8 +484,8 @@ func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 			line(x-24, y+31).curve(x-30, y+31, x-35, y+26, x-35, y+20), image.NewUniform(argb(bottom)))
 	}
 	low := pick(here && !v.High, ink, white)
-	switch n {
-	case 1:
+	switch {
+	case n == 1:
 		a, m, b := s.pt(x-37, y-33), s.pt(x+37, y), s.pt(x+37, y+33)
 		up := s.img.SubImage(image.Rectangle{Min: a, Max: m}).(*image.RGBA)
 		down := s.img.SubImage(image.Rect(a.X, m.Y, b.X, b.Y)).(*image.RGBA)
@@ -389,14 +493,22 @@ func (s *scene) cell(x, y float64, v Look, n int, hi, lo string) {
 		s.textIn(down, "R", x, y, 31, low, s.plate, center)
 		s.text("HI", x, y-22, 14, ink, s.plate, center)
 		s.text("LO", x, y+22, 14, low, s.plate, center)
-	case 2:
-		s.text("LO", x-12, y, 27, ink, s.plate, center)
+	case hi == lo && v.Box == eaton18:
+		s.text(lo, x-12, y, 27, ink, s.plate, center)
 		s.halves(x+10, y, 17, ink, v.Split)
+	case hi == lo:
+		s.text(lo, x, y, 36, ink, s.plate, center)
 	default:
-		s.text(hi, x-15, y-15.5, 30, ink, s.plate, center)
-		s.halves(x+6, y-15.5, 14, ink, v.Split)
-		s.text(lo, x-15, y+15.5, 30, low, s.plate, center)
-		s.halves(x+6, y+15.5, 14, low, v.Split)
+		half := func(name string, y float64, col uint32, split bool) {
+			if !split {
+				s.text(name, x, y, 30, col, s.plate, center)
+				return
+			}
+			s.text(name, x-15, y, 30, col, s.plate, center)
+			s.halves(x+6, y, 14, col, v.Split)
+		}
+		half(hi, y-15.5, ink, v.Box != eaton10)
+		half(lo, y+15.5, low, v.Box == eaton18)
 	}
 }
 

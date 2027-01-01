@@ -21,6 +21,16 @@
 
 El rango se envía engranado o no según la regla de la placa: preseleccionado, entra al pasar por neutral.
 
+## Las seis cajas (versión 1.1)
+`Gearbox.kt` tiene la lista de cajas y modelos. Las tres H usan el mismo `Shifter`, con sus casillas; las secuenciales usan `Sequence` y la automática solo recuerda R, N o D. Los botones 1 a 6 conservan sitio y orden: R y las otras cinco casillas.
+
+- **Botones nuevos:** 31 subir y 32 bajar. Las cajas sin H reutilizan 1 reversa, 2 neutral y 3 drive. vJoy necesita los 32.
+- **Cambios en fila:** van de a uno con `Pulses` (120 ms pisado, 100 ms suelto), para que el juego no reciba subir y bajar a la vez. Mantener N vacía la fila y manda neutral. Si la app se pausa a mitad de un pulso, ese pulso no se repite al volver.
+- **Eaton 13:** fuera de 5 a 8 no se manda el botón 8, y al entrar en rango bajo el splitter vuelve a L.
+- **Cambio de caja:** solo en neutral y sin gas. Reinicia la palanca, el rango y el splitter, suelta lo sostenido y borra los pulsos pendientes.
+
+**Protocolo, versión 2 (25 bytes):** los 20 de la versión 1 con el número de versión en 2, tipo de caja u8 (1 secuencial, 2 automática, 3 Eaton 10, 4 Eaton 13, 5 Eaton 18, 6 otras) y marcha en 4 bytes Latin-1 rellenos con ceros. La PC rechaza otro tamaño, otro tipo o una marcha con algo que no sea A-Z, 0-9 o `·`. La versión 1 sigue valiendo y cuenta como Eaton 18. El modelo no viaja, así que la PC no lo muestra.
+
 ## Ventana de la PC
 Solo muestra lo que llega del teléfono; no manda nada de vuelta, así que no cambian la app ni el protocolo. Los botones 11 en adelante viajan como pulsos, por lo que se ve el toque y no si el interruptor quedó encendido.
 La ventana repite las dos pantallas de la app con las medidas de `CabinView.kt` (`pc/escena.go`) y un encabezado de conexiones. Dibuja Go y Windows solo muestra la imagen: así se ve igual que el teléfono y se puede probar sin Windows (`CAPTURAS=carpeta go test ./...` guarda las vistas). Repinta solo la parte que cambió.

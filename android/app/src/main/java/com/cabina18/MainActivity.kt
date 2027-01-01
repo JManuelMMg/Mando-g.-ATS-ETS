@@ -14,7 +14,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 
 class MainActivity : Activity(), Choreographer.FrameCallback {
-    private val cab = Cab()
+    private lateinit var cab: Cab
     private val link = Link()
     private lateinit var view: CabinView
     private var running = false
@@ -24,7 +24,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        view = CabinView(this, cab, ::askConnection)
+        cab = Cab(Choice.load(prefs.getString("caja", null)))
+        view = CabinView(this, cab, ::askConnection) { prefs.edit().putString("caja", it.save()).apply() }
         setContentView(view)
     }
 
@@ -36,9 +37,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     override fun onPause() {
         running = false; view.dropFingers()
-        link.send(cab.frame(0)); link.stop()
+        link.send(cab.lastFrame()); link.stop()
         super.onPause()
     }
+
+    @Deprecated("Atrás cierra primero la pantalla de cajas")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { if (!view.back()) super.onBackPressed() }
 
     override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) fullscreen() else view.dropFingers() }
 

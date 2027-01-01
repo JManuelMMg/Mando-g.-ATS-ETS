@@ -3,6 +3,7 @@ package com.cabina18
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.*
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -11,12 +12,18 @@ import kotlin.math.hypot
 
 /** Pinta la cabina sobre un lienzo fijo de 915 x 412 y reparte los dedos entre los controles. */
 @SuppressLint("ViewConstructor")
-class CabinView(context: Context, private val cab: Cab, private val onConnectionTap: () -> Unit = {}) : View(context) {
-    enum class Screen { CABIN, DASH }
+class CabinView(context: Context, private val cab: Cab, private val onConnectionTap: () -> Unit = {}, private val onChoice: (Choice) -> Unit = {}) : View(context) {
+    enum class Screen { CABIN, DASH, BOXES, MODELS }
 
     var screen = Screen.CABIN
         set(v) { if (field != v) { dropFingers(); field = v; invalidate() } }
     var connected = false
+    /** Caja cuyos modelos se muestran en la pantalla MODELS. */
+    private var family = Box.SEQUENTIAL
+    /** Aviso corto sobre la pantalla. */
+    var notice = ""; private set
+    private var noticeEnd = 0L
+    private val resync = Runnable { tick(); cab.resync(); say("Caja emparejada en N") }
 
     /** Lo que hace un dedo desde que toca hasta que se levanta. */
     private class Grip(val move: (Float, Float) -> Unit = { _, _ -> }, val up: () -> Unit = {})
@@ -48,7 +55,11 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
     override fun onDraw(c: Canvas) {
         c.drawColor(BACK)
         c.translate(ox, oy); c.scale(scale, scale); c.clipRect(0f, 0f, W, H)
-        if (screen == Screen.CABIN) drawCabin(c) else drawDash(c)
+        when (screen) { Screen.CABIN -> drawCabin(c); Screen.DASH -> drawDash(c); Screen.BOXES -> drawBoxes(c); Screen.MODELS -> drawModels(c) }
+        if (notice != "" && SystemClock.uptimeMillis() < noticeEnd) {
+            box(c, 217f, 176f, 697f, 236f, 14f, 0xF017181B.toInt()); frame(c, 217f, 176f, 697f, 236f, 14f, 2f, AMBER)
+            text(c, notice, 457f, 206f, 27f, CREAM)
+        }
     }
 
     private fun img(c: Canvas, id: Int, x: Float, y: Float, w: Float, h: Float, paint: Paint = pic) {
@@ -59,6 +70,21 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         c.drawText(s, x, cy + size * .355f, t)
     }
     private fun box(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, color: Int) { p.style = Paint.Style.FILL; p.color = color; c.drawRoundRect(l, top, r, b, radius, radius, p) }
+    private fun frame(c: Canvas, l: Float, top: Float, r: Float, b: Float, radius: Float, width: Float, color: Int) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = width; p.color = color; val i = width / 2
+        c.drawRoundRect(l + i, top + i, r - i, b - i, radius - i, radius - i, p)
+    }
+    /** Texto en varias líneas, alineado a la izquierda. */
+    private fun wrap(c: Canvas, s: String, x: Float, y: Float, width: Float, size: Float, color: Int) {
+        t.typeface = narrow; t.textSize = size
+        var line = ""; var cy = y
+        for (word in s.split(" ")) {
+            val longer = if (line == "") word else "$line $word"
+            t.textSize = size
+            if (line != "" && t.measureText(longer) > width) { text(c, line, x, cy, size, color, align = Paint.Align.LEFT); cy += size * 1.25f; line = word } else line = longer
+        }
+        text(c, line, x, cy, size, color, align = Paint.Align.LEFT)
+    }
     private fun shadow(c: Canvas, x: Float, y: Float, r: Float) {
         p.style = Paint.Style.FILL; p.color = Color.BLACK // el alfa del color también afecta al degradado
         p.shader = RadialGradient(x, y, r, intArrayOf(0xF0000000.toInt(), 0xB0000000.toInt(), 0), floatArrayOf(0f, .72f, 1f), Shader.TileMode.CLAMP)
@@ -75,11 +101,15 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         drawPedal(c, 754f, "FRENO", cab.brake, false)
         drawPedal(c, 834f, "GAS", cab.gas, true)
         arrow(c, 123f, -1, cab.signal == Btn.LEFT); arrow(c, 295f, 1, cab.signal == Btn.RIGHT)
-        text(c, cab.shifter.gear, 209f, 36f, 34f, AMBER)
+        text(c, cab.gear, 209f, 36f, 34f, AMBER)
         p.style = Paint.Style.FILL; p.color = if (connected) GREEN else RED; c.drawCircle(246f, 24f, 4f, p)
         icon(c, R.drawable.ic_grid, 362f, 36f, 30f, CREAM)
         drawWheel(c)
-        drawPlate(c)
+        val m = cab.choice.model
+        key(c, 92f, 350f, 68f, "", false, 47f)
+        text(c, m?.brand ?: if (cab.choice.box.isH) "EATON" else "AUTO", 126f, 363f, if (m?.brand == "MAXITORQUE") 13f else 15f, CREAM)
+        text(c, m?.number ?: if (cab.choice.box.isH) cab.choice.box.title.takeLast(2) else "R N D", 126f, 383f, 23f, AMBER)
+        when { cab.choice.box.isH -> drawPlate(c); cab.choice.box.isSequence -> drawSequence(c); else -> drawSelector(c) }
     }
 
     private fun drawPedal(c: Canvas, x: Float, name: String, v: Float, gas: Boolean) {
@@ -106,17 +136,25 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val horn = Btn.HORN in cab.held; val r = if (horn) 48f else 51f
         img(c, R.drawable.hub, WX - r, WY - r, 2 * r, 2 * r)
         text(c, "CLAXON", WX, WY, 17f, if (horn) AMBER else CREAM)
-        box(c, 130f, 382f, 354f, 394f, 6f, 0xFF0B0504.toInt())
-        val x = 242 + cab.wheel.angle / Wheel.MAX * 98
+        box(c, 170f, 382f, 314f, 394f, 6f, 0xFF0B0504.toInt())
+        val x = 242 + cab.wheel.angle / Wheel.MAX * 58
         box(c, x - 12, 384f, x + 12, 392f, 4f, AMBER)
     }
 
     private fun drawPlate(c: Canvas) {
         val s = cab.shifter
         box(c, 407f, 17f, 738f, 395f, 13f, INK)
-        text(c, "SPLITTER", 415f, 60f, 12f, Color.WHITE, plateFont, Paint.Align.LEFT)
-        text(c, "H", 496f, 45f, 17f, if (s.splitHigh) AMBER else DIM, plateFont); text(c, "L", 496f, 75f, 17f, if (s.splitHigh) DIM else AMBER, plateFont)
-        img(c, if (s.splitHigh) R.drawable.split_h else R.drawable.split_l, 506f, 24f, 86f, 73f)
+        if (cab.choice.box == Box.EATON10) {
+            text(c, "EATON FULLER", 424f, 47f, 20f, Color.WHITE, align = Paint.Align.LEFT); text(c, "10 VELOCIDADES", 424f, 72f, 20f, AMBER, align = Paint.Align.LEFT)
+        } else {
+            val live = s.splitActive; val off = 0xFF4A4C50.toInt()
+            text(c, "SPLITTER", 415f, 60f, 12f, if (live) Color.WHITE else off, plateFont, Paint.Align.LEFT)
+            text(c, "H", 496f, 45f, 17f, if (!live) off else if (s.splitHigh) AMBER else DIM, plateFont)
+            text(c, "L", 496f, 75f, 17f, if (!live) off else if (s.splitHigh) DIM else AMBER, plateFont)
+            pic.alpha = if (live) 255 else 80
+            img(c, if (s.splitHigh) R.drawable.split_h else R.drawable.split_l, 506f, 24f, 86f, 73f)
+            pic.alpha = 255
+        }
         text(c, if (s.waiting) "ESPERA" else "RANGE", 595f, 60f, 12f, if (s.waiting) AMBER else Color.WHITE, plateFont, Paint.Align.LEFT)
         text(c, "HI", 661f, 45f, 17f, if (s.high) AMBER else DIM, plateFont); text(c, "LO", 661f, 75f, 17f, if (s.high) DIM else AMBER, plateFont)
         img(c, if (s.high) R.drawable.range_hi else R.drawable.range_lo, 677f, 20f, 58f, 81f)
@@ -128,9 +166,10 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
 
         val here = s.slot
         cellReverse(c, here == Btn.R)
-        cellLow(c, here == Btn.LO)
-        cell(c, COLX[1], CELL_TOP, "5", "1", here == Btn.G1); cell(c, COLX[1], CELL_BOTTOM, "6", "2", here == Btn.G2)
-        cell(c, COLX[2], CELL_TOP, "7", "3", here == Btn.G3); cell(c, COLX[2], CELL_BOTTOM, "8", "4", here == Btn.G4)
+        cab.choice.box.cells.forEachIndexed { i, (hi, lo) ->
+            val b = i + 2; val x = COLX[(b - 1) / 2]; val y = if (b % 2 == 1) CELL_TOP else CELL_BOTTOM
+            if (hi == lo) cellLow(c, lo, here == b) else cell(c, x, y, hi, lo, here == b)
+        }
 
         val kx = GX + s.x * GW; val ky = GT + s.y * GH
         shadow(c, kx, ky + 6, 40f)
@@ -152,8 +191,9 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         val eh = cab.shifter.engagedHigh
         cellFrame(c, x, y, half(here && eh, Color.WHITE), half(here && !eh, INK)) {
             val low = if (here && !eh) INK else Color.WHITE
-            text(c, hi, x - 15, y - 15.5f, 30f, INK, plateFont); arrows(c, x + 6, y - 15.5f, 14f, INK)
-            text(c, lo, x - 15, y + 15.5f, 30f, low, plateFont); arrows(c, x + 6, y + 15.5f, 14f, low)
+            val splitHi = cab.choice.box != Box.EATON10; val splitLo = cab.choice.box == Box.EATON18
+            text(c, hi, if (splitHi) x - 15 else x, y - 15.5f, 30f, INK, plateFont); if (splitHi) arrows(c, x + 6, y - 15.5f, 14f, INK)
+            text(c, lo, if (splitLo) x - 15 else x, y + 15.5f, 30f, low, plateFont); if (splitLo) arrows(c, x + 6, y + 15.5f, 14f, low)
         }
     }
     private fun cellReverse(c: Canvas, here: Boolean) {
@@ -165,9 +205,10 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             text(c, "HI", x, y - 22, 14f, INK, plateFont); text(c, "LO", x, y + 22, 14f, low, plateFont)
         }
     }
-    private fun cellLow(c: Canvas, here: Boolean) {
+    private fun cellLow(c: Canvas, name: String, here: Boolean) {
         val x = COLX[0]; val y = CELL_BOTTOM; val bg = half(here, Color.WHITE)
-        cellFrame(c, x, y, bg, bg) { text(c, "LO", x - 12, y, 27f, INK, plateFont); arrows(c, x + 10, y, 17f, INK) }
+        val split = cab.choice.box == Box.EATON18
+        cellFrame(c, x, y, bg, bg) { text(c, name, if (split) x - 12 else x, y, if (split) 27f else 36f, INK, plateFont); if (split) arrows(c, x + 10, y, 17f, INK) }
     }
     /** H y L con la flecha rellena en la posición actual del splitter. */
     private fun arrows(c: Canvas, x: Float, cy: Float, step: Float, color: Int) {
@@ -178,6 +219,107 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
             p.color = color; p.strokeWidth = 1.3f
             p.style = if ((i == 0) == cab.shifter.splitHigh) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             c.drawPath(path, p)
+        }
+    }
+
+    /** Secuencial: marcha, N y palanca que vuelve al centro. La PC dibuja lo mismo en pc/escena.go. */
+    private fun drawSequence(c: Canvas) {
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        box(c, 421f, 31f, 566f, 195f, 12f, Color.BLACK); frame(c, 421f, 31f, 566f, 195f, 12f, 2f, CHROME)
+        text(c, "MARCHA", 493.5f, 52f, 17f, DIM); text(c, cab.gear, 493.5f, 124f, 92f, AMBER)
+        key(c, 421f, 211f, 145f, "", "neutral" in busy, 166f)
+        text(c, "N", 493.5f, 281f, 88f, if ("neutral" in busy) INK else CREAM)
+        text(c, "MANTÉN: EMPAREJAR", 493.5f, 353f, 16f, if ("neutral" in busy) INK else DIM)
+        val y = cab.lever.y
+        triangle(c, LEVER_X, 48f, -1, if (y <= -.5f) AMBER else CREAM); text(c, "SUBIR", LEVER_X, 74f, 20f, if (y <= -.5f) AMBER else CREAM)
+        triangle(c, LEVER_X, 364f, 1, if (y >= .5f) AMBER else CREAM); text(c, "BAJAR", LEVER_X, 338f, 20f, if (y >= .5f) AMBER else CREAM)
+        box(c, LEVER_X - 11, LEVER_Y - 100, LEVER_X + 11, LEVER_Y + 100, 11f, Color.BLACK); frame(c, LEVER_X - 11, LEVER_Y - 100, LEVER_X + 11, LEVER_Y + 100, 11f, 2f, CHROME)
+        val ky = LEVER_Y + y * LEVER_TRAVEL
+        shadow(c, LEVER_X, ky + 8, 58f)
+        p.style = Paint.Style.FILL; p.color = 0xFFD5D7D9.toInt(); c.drawCircle(LEVER_X, ky, 45f, p)
+        img(c, R.drawable.knob, LEVER_X - 42, ky - 42, 84f, 84f)
+    }
+    private fun triangle(c: Canvas, x: Float, y: Float, dir: Int, color: Int) {
+        path.rewind(); path.moveTo(x, y + dir * 11); path.lineTo(x - 17, y - dir * 11); path.lineTo(x + 17, y - dir * 11); path.close()
+        p.style = Paint.Style.FILL; p.color = color; c.drawPath(path, p)
+    }
+
+    /** Automática: R, N, D y cambio manual. */
+    private fun drawSelector(c: Canvas) {
+        box(c, 407f, 17f, 738f, 395f, 13f, INK)
+        "RND".forEachIndexed { i, g ->
+            val on = cab.gear == "$g"
+            key(c, 421f, 31f + i * 118, 145f, "", on, 110f); text(c, "$g", 493.5f, 86f + i * 118, 76f, if (on) INK else CREAM)
+        }
+        for ((i, name) in listOf("up", "down").withIndex()) {
+            val y = 31f + i * 177; val on = name in busy; val color = if (on) INK else CREAM
+            key(c, 582f, y, 142f, "", on, 169f)
+            text(c, if (i == 0) "+" else "−", 653f, y + 68, 96f, color); text(c, if (i == 0) "SUBIR" else "BAJAR", 653f, y + 138, 20f, color)
+        }
+    }
+
+    // ---------- Elegir caja ----------
+
+    private fun header(c: Canvas, title: String) {
+        box(c, 0f, 0f, W, H, 0f, INK)
+        text(c, title, 16f, 30f, 28f, AMBER, align = Paint.Align.LEFT)
+        key(c, 760f, 6f, 143f, "VOLVER", false)
+    }
+    private fun card(c: Canvas, x: Float, y: Float, w: Float, h: Float, on: Boolean) {
+        key(c, x, y, w, "", false, h); frame(c, x, y, x + w, y + h, 9f, if (on) 3f else 1.5f, if (on) AMBER else CHROME)
+    }
+    private fun boxX(i: Int) = 12 + (i % 3) * 299f
+    private fun boxY(i: Int) = 62 + (i / 3) * 174f
+
+    private fun drawBoxes(c: Canvas) {
+        header(c, "¿QUÉ CAJA LLEVA TU CAMIÓN?")
+        Box.entries.forEachIndexed { i, b ->
+            val x = boxX(i); val y = boxY(i); val on = b == cab.choice.box
+            card(c, x, y, 293f, 166f, on)
+            pattern(c, b, x + 14, y + 20)
+            text(c, b.title, x + 122, y + 27, 24f, if (on) AMBER else CREAM, align = Paint.Align.LEFT)
+            wrap(c, b.examples, x + 122, y + 56, 162f, 17f, DIM)
+            if (on) text(c, "EN USO" + (cab.choice.model?.let { ": ${it.number}" } ?: ""), x + 122, y + 146, 18f, AMBER, align = Paint.Align.LEFT)
+            else if (b.isSequence) text(c, "ELEGIR MODELO", x + 122, y + 146, 18f, CREAM, align = Paint.Align.LEFT)
+        }
+    }
+
+    /** Dibujo pequeño del patrón de la palanca, de 96 x 126. */
+    private fun pattern(c: Canvas, b: Box, x: Float, y: Float) {
+        box(c, x, y, x + 96, y + 126, 8f, INK)
+        when {
+            b.isH -> {
+                for (i in 0..2) box(c, x + 17.2f + i * 30, y + 26, x + 18.8f + i * 30, y + 100, 0f, Color.WHITE)
+                box(c, x + 18, y + 62.2f, x + 78, y + 63.8f, 0f, Color.WHITE)
+                (listOf("R") + b.cells.map { (hi, lo) -> if (hi == lo) lo else "$lo/$hi" }).forEachIndexed { i, s ->
+                    text(c, s, x + 18 + i / 2 * 30, y + if (i % 2 == 0) 15 else 112, 16f, CREAM)
+                }
+                p.style = Paint.Style.FILL; p.color = AMBER; c.drawCircle(x + 48, y + 63, 7f, p)
+            }
+            b.isSequence -> {
+                triangle(c, x + 48, y + 18, -1, CREAM); triangle(c, x + 48, y + 108, 1, CREAM)
+                box(c, x + 45, y + 36, x + 51, y + 90, 3f, CHROME)
+                p.style = Paint.Style.FILL; p.color = AMBER; c.drawCircle(x + 48, y + 63, 11f, p)
+            }
+            else -> {
+                "RND".forEachIndexed { i, g -> text(c, "$g", x + 30, y + 24 + i * 39, 30f, if (g == 'N') AMBER else CREAM) }
+                text(c, "+", x + 70, y + 40, 34f, CREAM); text(c, "−", x + 70, y + 84, 34f, CREAM)
+            }
+        }
+    }
+
+    private fun modelCols() = if (family.models.size > 8) 5 else 4
+    private fun modelW() = (891f - (modelCols() - 1) * 8) / modelCols()
+
+    private fun drawModels(c: Canvas) {
+        header(c, if (family == Box.SEQUENTIAL) "SECUENCIAL: ELIGE EL MODELO" else "OTRAS: ELIGE EL MODELO")
+        val w = modelW(); val now = if (cab.choice.box == family) cab.choice.model else if (family == Box.SEQUENTIAL) Model.DEFAULT else null
+        family.models.forEachIndexed { i, m ->
+            val x = 12 + (i % modelCols()) * (w + 8); val y = 62 + (i / modelCols()) * 174f; val on = m === now
+            card(c, x, y, w, 166f, on)
+            text(c, m.brand, x + w / 2, y + 28, 20f, DIM); text(c, m.number, x + w / 2, y + 72, 52f, if (on) AMBER else CREAM)
+            text(c, "${m.forward.size} adelante", x + w / 2, y + 115, 19f, CREAM)
+            text(c, if (m.reverse.size == 1) "1 reversa" else "${m.reverse.size} reversas", x + w / 2, y + 139, 19f, CREAM)
         }
     }
 
@@ -220,12 +362,12 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         shadow(c, 97f, y + 93 + if (on) 12 else 3, k * .95f); img(c, id, 97 - k, y + 93 - k, 2 * k, 2 * k, paint)
         text(c, if (on) "PUESTO" else "SUELTO", 97f, y + 168, 17f, if (on) AMBER else CREAM)
     }
-    private fun key(c: Canvas, x: Float, y: Float, w: Float, s: String, on: Boolean) {
-        box(c, x, y + 3, x + w, y + 50, 9f, 0xA0000000.toInt())
+    private fun key(c: Canvas, x: Float, y: Float, w: Float, s: String, on: Boolean, h: Float = 46f) {
+        box(c, x, y + 3, x + w, y + h + 4, 9f, 0xA0000000.toInt())
         p.style = Paint.Style.FILL; p.color = Color.BLACK // el alfa del color también afecta al degradado
-        p.shader = LinearGradient(0f, y, 0f, y + 46, if (on) 0xFFFFC566.toInt() else 0xFF3B3C3F.toInt(), if (on) 0xFFF09A1C.toInt() else 0xFF222325.toInt(), Shader.TileMode.CLAMP)
-        c.drawRoundRect(x, y, x + w, y + 46, 9f, 9f, p); p.shader = null
-        text(c, s, x + w / 2, y + 23, if (s.length == 1 && !s[0].isDigit()) 26f else 20f, if (on) INK else CREAM)
+        p.shader = LinearGradient(0f, y, 0f, y + h, if (on) 0xFFFFC566.toInt() else 0xFF3B3C3F.toInt(), if (on) 0xFFF09A1C.toInt() else 0xFF222325.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(x, y, x + w, y + h, 9f, 9f, p); p.shader = null
+        if (s != "") text(c, s, x + w / 2, y + h / 2, if (s.length == 1 && !s[0].isDigit()) 26f else 20f, if (on) INK else CREAM)
     }
 
     // ---------- Dedos ----------
@@ -237,7 +379,10 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
-                val g = if (screen == Screen.CABIN) grabCabin(x(i), y(i)) else grabDash(x(i), y(i))
+                val g = when (screen) {
+                    Screen.CABIN -> grabCabin(x(i), y(i)); Screen.DASH -> grabDash(x(i), y(i))
+                    Screen.BOXES -> grabBoxes(x(i), y(i)); Screen.MODELS -> grabModels(x(i), y(i))
+                }
                 if (g != null) grips[e.getPointerId(i)] = g
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) grips[e.getPointerId(i)]?.move?.invoke(x(i), y(i))
@@ -265,10 +410,53 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         mv(0f, y0); Grip(mv) { set(0f) }
     }
 
+    private fun say(s: String) { notice = s; noticeEnd = SystemClock.uptimeMillis() + 2500; invalidate() }
+    /** Vuelve una pantalla atrás en la elección de caja; false si no estaba ahí. */
+    fun back(): Boolean {
+        screen = when (screen) { Screen.BOXES -> Screen.CABIN; Screen.MODELS -> Screen.BOXES; else -> return false }
+        return true
+    }
+    private fun openBoxes() { val why = cab.blocked; if (why != null) say(why) else screen = Screen.BOXES }
+    private fun choose(new: Choice) {
+        val why = cab.choose(new)
+        if (why != null) return say(why)
+        onChoice(new); screen = Screen.CABIN
+    }
+
+    private fun grabBoxes(x: Float, y: Float): Grip? {
+        if (y < 58) return if (x > 740) tap { back() } else null
+        val b = Box.entries[((y - 58) / 174).toInt().coerceIn(0, 1) * 3 + ((x - 9) / 299).toInt().coerceIn(0, 2)]
+        return tap { if (b.isSequence) { family = b; screen = Screen.MODELS } else choose(Choice(b)) }
+    }
+    private fun grabModels(x: Float, y: Float): Grip? {
+        if (y < 58) return if (x > 740) tap { back() } else null
+        val i = ((y - 58) / 174).toInt().coerceIn(0, 1) * modelCols() + ((x - 8) / (modelW() + 8)).toInt().coerceIn(0, modelCols() - 1)
+        val m = family.models.getOrNull(i) ?: return null
+        return tap { choose(Choice(family, m)) }
+    }
+
+    private fun grabSequence(x: Float, y: Float): Grip? = when {
+        x >= 574 -> own("lever") {
+            val mv = { _: Float, py: Float ->
+                val d = cab.lever.move((py - LEVER_Y) / LEVER_TRAVEL)
+                if (d != 0) { tick(); cab.shift(d > 0) }
+            }
+            mv(x, y); Grip(mv) { cab.lever.release() }
+        }
+        y >= 203 -> own("neutral") { tick(); cab.neutral(); postDelayed(resync, 600); Grip(up = { removeCallbacks(resync) }) }
+        else -> null
+    }
+    private fun grabSelector(x: Float, y: Float): Grip? =
+        if (x < 574) tap { cab.select(if (y < 145) "R" else if (y < 263) "N" else "D") }
+        else (y < 204).let { up -> own(if (up) "up" else "down") { tick(); cab.manual(up); Grip() } }
+
     private fun grabCabin(x: Float, y: Float): Grip? = when {
         x < 87 -> pedal("clutch", false, y) { cab.clutch = it }
         x >= 828 -> pedal("gas", true, y) { cab.gas = it }
         x >= 748 -> pedal("brake", false, y) { cab.brake = it }
+        x < 165 && y > 345 -> tap(::openBoxes)
+        x >= 400 && cab.choice.box.isSequence -> grabSequence(x, y)
+        x >= 400 && !cab.choice.box.isH -> grabSelector(x, y)
         x >= 400 && y < 106 -> if (x < 590) tap { cab.shifter.toggleSplit() } else tap { cab.shifter.toggleRange() }
         x >= 400 -> own("lever") {
             val mv = { px: Float, py: Float ->
@@ -314,6 +502,8 @@ class CabinView(context: Context, private val cab: Cab, private val onConnection
         private const val GX = 408f; private const val GT = 109f; private const val GW = 329f; private const val GH = 285f; private const val GY = GT + GH / 2
         private val COLX = Shifter.COLS.map { GX + it * GW }
         private const val CELL_TOP = GT + .125f * GH; private const val CELL_BOTTOM = GT + .875f * GH
+        private const val LEVER_X = 653f; private const val LEVER_Y = 206f; private const val LEVER_TRAVEL = 72f
+        private const val CHROME = 0xFF8B8E93.toInt()
         private const val BACK = 0xFF1A0D08.toInt(); private const val INK = 0xFF0B0B0C.toInt(); private const val CREAM = 0xFFF6EFE4.toInt()
         private const val AMBER = 0xFFFFB640.toInt(); private const val DIM = 0xFFA9ABAF.toInt(); private const val GREEN = 0xFF5DFF97.toInt(); private const val RED = 0xFFFF4A3D.toInt()
         private fun pedalHeight(gas: Boolean) = if (gas) 156f else 112f
