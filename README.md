@@ -6,11 +6,14 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 
 ![Tablero con válvulas de aire e interruptores](docs/capturas/tablero.jpg)
 
+![Ventana del programa de la PC](docs/capturas/pc.png)
+
 ## Qué hace
 - **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
 - **Caja de 18 velocidades** en H con rango y splitter. Si cambias el rango con una marcha puesta, espera a que pases por neutral.
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
+- **Ventana en la PC:** muestra en vivo la conexión, el volante, los pedales, la marcha y cada botón que tocas. Es solo para ver; todo se maneja desde el teléfono.
 - **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
@@ -74,13 +77,14 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 ## Si algo falla
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
-- **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X, con Ctrl+C o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
+- **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
+- **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.
 - **Una luz del tablero no coincide con el camión:** el teléfono todavía no lee el juego, solo recuerda lo que tocaste. Usa la tecla del juego en el teclado una vez para emparejarlos.
-- **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás lo que llega.
+- **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás en la ventana lo que llega.
 
 ## Para compilar
 - App: `cd android && ./gradlew assembleRelease` (JDK 17+, SDK de Android 35).
 - Para firmar la app con tu propia llave, pon `cabina18.keystore` en `android/`. Sin ella se usa la llave de pruebas de tu PC. **No la subas al repositorio.**
-- PC: `cd pc && GOOS=windows go build -o build/Cabina18-PC.exe .`
+- PC: `cd pc && GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui" -o build/Cabina18-PC.exe .`
 
 Tipografías: Barlow Condensed y Liberation Sans, ambas con licencia SIL OFL (ver `docs/licencias`). Las piezas 3D se generan con `docs/render-3d/render.py`.

@@ -21,6 +21,10 @@
 
 El rango se envía engranado o no según la regla de la placa: preseleccionado, entra al pasar por neutral.
 
+## Ventana de la PC
+Solo muestra lo que llega del teléfono; no manda nada de vuelta, así que no cambian la app ni el protocolo. Los botones 11 en adelante viajan como pulsos, por lo que se ve el toque y no si el interruptor quedó encendido.
+Opciones vistas: navegador por dentro (gasta mucha memoria), biblioteca gráfica (dependencia grande) y **ventana propia de Windows con user32 y gdi32: elegida**, sin nada que instalar.
+
 ## Tareas
 1. Lógica pura con pruebas: palanca, pedales, volante, paquete, pulsos.
 2. Programa de PC con pruebas: decodificar, orden, corte a 500 ms, un solo teléfono, vJoy.
