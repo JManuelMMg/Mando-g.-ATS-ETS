@@ -144,19 +144,11 @@ func (s *Session) seen(ip string, now time.Time) {
 // nobody, en lugar de una IP, no acepta a ningún teléfono.
 const nobody = "-"
 
-// centered desconecta y deja los cuatro ejes al centro. Solo lo usa el diagnóstico.
-const centered = "="
-
 // Only deja manejar solo al teléfono de esa IP; "" vuelve a aceptar al primero.
 // Si manejaba otro, suelta todo y devuelve true.
 func (s *Session) Only(ip string) (bool, error) {
-	if ip == centered {
-		lost := s.phone != ""
-		s.only, s.phone = nobody, ""
-		return lost, s.pad.Apply(State{Wheel: 32768, Gas: 32768, Brake: 32768, Clutch: 32768})
-	}
 	s.only = ip
-	if ip == nobody { // suelta siempre: los ejes pueden venir centrados del diagnóstico
+	if ip == nobody { // suelta siempre, aunque no maneje nadie
 		lost := s.phone != ""
 		s.phone = ""
 		return lost, s.pad.Apply(neutral)
@@ -178,7 +170,9 @@ func (s *Session) Tick(now time.Time) (bool, error) {
 }
 
 // axisValues pasa los ejes al rango de vJoy, de 1 a 32768, en el orden X, Y, Z, Rx.
+// Los pedales salen del centro: suelto es 16384 y a fondo 32768. Para un juego, un eje en
+// el centro está suelto; en el extremo bajo sería una palanca empujada, que mueve los menús.
 func axisValues(s State) [4]uintptr {
-	f := func(v uint16) uintptr { return uintptr(v)/2 + 1 }
-	return [4]uintptr{f(s.Wheel), f(s.Gas), f(s.Brake), f(s.Clutch)}
+	pedal := func(v uint16) uintptr { return 16384 + uintptr(v)*16384/65535 }
+	return [4]uintptr{uintptr(s.Wheel)/2 + 1, pedal(s.Gas), pedal(s.Brake), pedal(s.Clutch)}
 }

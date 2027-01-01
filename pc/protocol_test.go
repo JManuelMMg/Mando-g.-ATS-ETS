@@ -38,7 +38,13 @@ func TestMatchesPhoneBytes(t *testing.T) {
 	if want := (State{Seq: 258, Wheel: 32768, Gas: 65535, Clutch: 32768, Buttons: 1<<31 | 1, Box: eaton18, Gear: "R·L"}); err != nil || s != want {
 		t.Fatal(s, err)
 	}
-	if a := axisValues(s); a != [4]uintptr{16385, 32768, 1, 16385} {
+	if a := axisValues(s); a != [4]uintptr{16385, 32768, 16384, 24576} {
+		t.Fatal(a)
+	}
+	if a := axisValues(neutral); a != [4]uintptr{16385, 16384, 16384, 16384} {
+		t.Fatal("sueltos, los pedales van en el centro:", a)
+	}
+	if a := axisValues(State{Gas: 65535, Brake: 65535, Clutch: 65535}); a != [4]uintptr{1, 32768, 32768, 32768} {
 		t.Fatal(a)
 	}
 }

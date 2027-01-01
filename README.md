@@ -155,7 +155,7 @@ Mientras esté unida, la PC puede gastar los datos móviles del teléfono. Si no
 Abre primero el programa de la PC y luego el juego. Los nombres exactos del menú pueden variar en la 1.62.
 
 1. En *Opciones > Controles*, elige **vJoy Device** como mando.
-2. Asigna los ejes moviendo cada control en el teléfono: dirección = X, acelerador = Y, freno = Z, embrague = Rx. Si un pedal funciona al revés, marca *invertir*.
+2. Asigna los ejes moviendo cada control en el teléfono: dirección = X, acelerador = Y, freno = Z, embrague = Rx. Pon el modo de los tres pedales en **centrado**, sin *invertir*: sueltos van en el centro del eje (16384) y a fondo en el extremo (32768).
 3. Elige el tipo de transmisión y asigna los botones según la caja y el modo del teléfono:
 
 | Caja en el teléfono | Transmisión en ATS | Qué asignar |
@@ -205,8 +205,8 @@ Estos son iguales en todas las cajas:
 - **El punto sigue rojo después de actualizar:** casi siempre es que el `.exe` es el viejo. Ciérralo y abre el nuevo.
 - **La marcha del teléfono no es la del camión, al subir y bajar:** mantén pulsado N.
 - **Los cambios no entran después de tocar MODO:** pon en ATS la transmisión de ese modo. Ver [Modo PALANCA o SECUENCIAL](#modo-palanca-o-secuencial).
-- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Hazlo con el juego cerrado o en pausa: al final el programa deja los pedales a la mitad unos segundos. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
-- **El gas queda a fondo en ATS aunque lo sueltes:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *normal*, no *invertido* ni *centrado*.
+- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Hazlo con el juego cerrado o en pausa. Al final el programa desconecta el teléfono unos segundos. En el informe, un pedal suelto se ve en 50 % y a fondo en 100 %. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
+- **El gas queda a la mitad en ATS aunque lo sueltes, o el menú se mueve solo hacia arriba:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *centrado*, no *normal* ni *invertido*. Hasta la 1.5.1 del programa los pedales salían de abajo; ahora salen del centro, para que un pedal suelto no parezca una palanca empujada.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **En la ventana de la PC un interruptor no se queda encendido:** es normal. El teléfono solo avisa del toque, así que el botón se ilumina un momento al pulsarlo; no indica si quedó encendido o apagado.

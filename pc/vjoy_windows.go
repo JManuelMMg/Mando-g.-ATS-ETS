@@ -135,15 +135,29 @@ func (v *vjoy) findIdle(d *syscall.LazyDLL) {
 			v.idle = append(v.idle, [4]uintptr{v.setAxis.Addr(), 16385, device, id})
 		}
 	}
-	for _, k := range [][2]string{{"GetVJDContPovNumber", "SetContPov"}, {"GetVJDDiscPovNumber", "SetDiscPov"}} {
-		set := d.NewProc(k[1])
-		if set.Find() != nil {
-			continue
-		}
-		for n := int32(1); n <= min(count(k[0], device), 4); n++ {
-			v.idle = append(v.idle, [4]uintptr{set.Addr(), 0xFFFFFFFF, device, uintptr(n)}) // -1: suelta
+	for _, p := range povs(d) {
+		if p.set.Find() == nil {
+			v.idle = append(v.idle, [4]uintptr{p.set.Addr(), 0xFFFFFFFF, device, p.n}) // -1: suelta
 		}
 	}
+}
+
+type pov struct {
+	set *syscall.LazyProc
+	n   uintptr
+}
+
+// povs da las crucetas que tiene vJoy, continuas o de 4 direcciones; ninguna si no las usa.
+func povs(d *syscall.LazyDLL) (out []pov) {
+	for _, k := range [][2]string{{"GetVJDContPovNumber", "SetContPov"}, {"GetVJDDiscPovNumber", "SetDiscPov"}} {
+		if p := d.NewProc(k[0]); p.Find() == nil {
+			r, _, _ := p.Call(device)
+			for n := int32(1); n <= min(int32(r), 4); n++ {
+				out = append(out, pov{d.NewProc(k[1]), uintptr(n)})
+			}
+		}
+	}
+	return
 }
 
 // Release libera el dispositivo, si la DLL sabe hacerlo.

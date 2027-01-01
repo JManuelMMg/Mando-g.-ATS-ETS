@@ -16,6 +16,9 @@
 - PC → teléfono: `C18OK` cada 250 ms al teléfono activo. Búsqueda: el teléfono difunde `C18?` y la PC responde `C18!`.
 - Si la PC pasa 500 ms sin paquetes, suelta todos los controles y centra el volante. Solo obedece a un teléfono a la vez.
 
+## Ejes vJoy
+El volante usa todo el recorrido (1 a 32768, centro 16385). Los pedales salen del centro: suelto 16384, a fondo 32768. Un eje en el extremo bajo es, para el juego, una palanca empujada hacia arriba, y movía los menús. El paquete no cambia: la conversión la hace la PC (`axisValues`).
+
 ## Botones vJoy
 1 R, 2 LO, 3 1/5, 4 2/6, 5 3/7, 6 4/8 (sostenidos), 7 rango HI, 8 splitter H (sostenidos), 9 claxon, 10 corneta (sostenidos), 11+ pulsos de 120 ms: 11 dir. izq, 12 dir. der, 13 freno parqueo, 14 freno remolque, 15 motor, 16 luces, 17 altas, 18 emergencia, 19 limpiador, 20 enganche, 21 cámara, 22 mapa, 23 activar, 24 retarder −, 25 retarder +, 26 freno motor +, 27 freno motor −, 28 crucero, 29 crucero −, 30 crucero +.
 

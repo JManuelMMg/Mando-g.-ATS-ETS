@@ -19,23 +19,31 @@ var steps = []step{
 	{"Suelta el gas y pisa el FRENO a fondo", 4},
 	{"Suelta el freno y pisa el EMBRAGUE a fondo", 4},
 	{"Suéltalo, pon 1ª y mantén girado el volante", 4},
-	{"Suelta todo: el programa centra los ejes", 4},
+	{"Suelta todo: el programa desconecta el teléfono", 4},
 }
 
 // reading es lo que se vio en un paso, tomado al final, cuando ya se hizo el movimiento.
 type reading struct {
 	Phone  bool
 	Sent   [4]int // X, Y, Z y Rx en por ciento, según el teléfono
-	Win    [4]int // lo mismo, según Windows
+	Win    [4]int // posición de los mismos ejes, según Windows
 	Btn    uint32 // botones según el teléfono
 	WinBtn uint32
 	Pov    int // cruceta según Windows, en centésimas de grado; 65535 es suelta
 	Mouse  int // píxeles que se movió solo el mouse; negativo es hacia arriba
 }
 
+// expected es dónde debe ver Windows cada eje, en por ciento de su recorrido: los pedales
+// salen del centro, así que sueltos van en 50 y a fondo en 100.
+func (r reading) expected() [4]int {
+	half := func(v int) int { return 50 + (v+1)/2 }
+	return [4]int{r.Sent[0], half(r.Sent[1]), half(r.Sent[2]), half(r.Sent[3])}
+}
+
 // facts es lo que se sabe del resto del equipo.
 type facts struct {
 	Found    bool // Windows ve el mando vJoy
+	Povs     int  // crucetas que tiene vJoy
 	Programs []string
 	Joys     []string // todos los mandos que ve Windows y sus valores
 	Controls []string // líneas de controls.sii que tocan al mando
@@ -59,9 +67,10 @@ func conclude(r []reading, f facts) (out []string) {
 	} else {
 		bad := false
 		for i, x := range r {
-			for a, name := range []string{"volante (X)", "gas (Y)", "freno (Z)"} {
-				if d := x.Sent[a] - x.Win[a]; d > 10 || d < -10 {
-					say("FALLA: en el paso %d el %s iba en %d%% y Windows leyó %d%%.", i+1, name, x.Sent[a], x.Win[a])
+			want := x.expected()
+			for a, name := range []string{"volante (X)", "gas (Y)", "freno (Z)", "embrague (Rx)"} {
+				if d := want[a] - x.Win[a]; d > 10 || d < -10 {
+					say("FALLA: en el paso %d el %s debía verse en %d%% y Windows leyó %d%%.", i+1, name, want[a], x.Win[a])
 					bad = true
 				}
 			}
@@ -74,7 +83,8 @@ func conclude(r []reading, f facts) (out []string) {
 			say("BIEN: Windows recibe de vJoy lo mismo que manda el teléfono. Si el camión no responde, falta ajustarlo en el juego.")
 		}
 	}
-	if f.Found && r[0].Pov != 65535 {
+	// Sin cruceta, Windows puede informar 0, que no es "arriba" sino nada.
+	if f.Found && f.Povs > 0 && r[0].Pov != 65535 {
 		say("FALLA: la cruceta (POV) de vJoy está empujada en %d° sin tocarla.", r[0].Pov/100)
 	}
 	out = append(out, aboutMouse(r))
@@ -87,8 +97,8 @@ func conclude(r []reading, f facts) (out []string) {
 	return
 }
 
-// aboutMouse busca qué mueve el mouse. El último paso, con los ejes centrados, decide
-// si es nuestro mando: para un juego, un eje en el centro es una palanca suelta.
+// aboutMouse busca qué mueve el mouse. El último paso, sin teléfono y con los cuatro ejes
+// en el centro, decide si es nuestro mando.
 func aboutMouse(r []reading) string {
 	moves := func(i int) bool { return r[i].Mouse < -20 || r[i].Mouse > 20 }
 	last := len(r) - 1
@@ -96,9 +106,9 @@ func aboutMouse(r []reading) string {
 		return "BIEN: el mouse no se movió con todo suelto."
 	}
 	if moves(last) {
-		return "FALLA: el mouse se mueve aunque los ejes de vJoy estén centrados. Lo mueve otro mando o programa, no Cabina 18."
+		return "FALLA: el mouse se mueve aunque los ejes de vJoy estén en el centro. Lo mueve otro mando o programa, no Cabina 18."
 	}
-	s := "FALLA: el mouse se mueve por los ejes de vJoy: con ellos centrados se detuvo."
+	s := "FALLA: el mouse se mueve por lo que manda el teléfono: al desconectarlo se detuvo."
 	for i, name := range []string{"gas (Y)", "freno (Z)", "embrague (Rx)"} {
 		if d := r[i+1].Mouse - r[0].Mouse; d < -40 || d > 40 {
 			s += " Cambia con el " + name + "."
@@ -113,9 +123,15 @@ func report(r []reading, f facts) string {
 	for _, l := range conclude(r, f) {
 		b.WriteString("- " + l + "\r\n")
 	}
-	b.WriteString("\r\nPASOS (X volante, Y gas, Z freno, Rx embrague, en %)\r\n")
+	b.WriteString("\r\nPASOS (X volante, Y gas, Z freno, Rx embrague, en %)\r\nEn Windows los pedales salen del centro: suelto es 50 y a fondo 100.\r\n")
+	pov := func(v int) string {
+		if f.Povs == 0 {
+			return "no tiene"
+		}
+		return fmt.Sprint(v)
+	}
 	for i, x := range r {
-		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %032b\r\n   Windows  %v botones %032b\r\n   cruceta %d, mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, x.WinBtn, x.Pov, x.Mouse)
+		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %032b\r\n   Windows  %v botones %032b\r\n   cruceta %s, mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, x.WinBtn, pov(x.Pov), x.Mouse)
 	}
 	for _, s := range []struct {
 		name  string
