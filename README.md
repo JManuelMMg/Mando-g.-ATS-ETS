@@ -1,1 +1,85 @@
-# Mando-g.-ATS-ETS
+# Mando G. para ATS y ETS
+
+Convierte un teléfono Android en la cabina de un camión para **American Truck Simulator**: volante, caja de 18 velocidades, pedales deslizantes y tablero. La app se llama **Cabina 18** y se conecta a la PC por Wi-Fi.
+
+![Cabina con volante, palanca y pedales](docs/capturas/cabina.jpg)
+
+![Tablero con válvulas de aire e interruptores](docs/capturas/tablero.jpg)
+
+## Qué hace
+- **Volante** que se gira con el dedo, hasta 450° por lado, y vuelve solo al centro.
+- **Caja de 18 velocidades** en H con rango y splitter. Si cambias el rango con una marcha puesta, espera a que pases por neutral.
+- **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
+- **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
+- **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante.
+
+## Estado
+Primera versión. Las pruebas automáticas pasan, pero falta probarla en un teléfono real, con vJoy real y dentro de ATS 1.62. En Euro Truck Simulator 2 no se ha probado.
+
+## Cómo funciona
+```
+Teléfono (app) --Wi-Fi, UDP 28460--> Cabina18-PC.exe --> vJoy --> juego
+```
+
+| Carpeta | Contenido |
+|---|---|
+| `descargas/` | App (`.apk`) y programa para la PC (`.exe`) |
+| `android/` | Código de la app, en Kotlin |
+| `pc/` | Código del programa de la PC, en Go |
+| `docs/` | Diseño, capturas, licencias y modelos 3D |
+
+# Instalación
+
+## 1. En la PC (una sola vez)
+1. Instala **vJoy**, el mando virtual gratuito: <https://github.com/BrunnerInnovation/vJoy/releases>. Usa la 2.2.2.0 (firmada para Windows 10/11). Reinicia la PC.
+2. Abre **Configure vJoy** desde el menú Inicio. En el dispositivo 1:
+   - marca los ejes **X, Y, Z y Rx**;
+   - pon **32** en *Number of Buttons*;
+   - pulsa **Apply**.
+3. Descarga y abre [`Cabina18-PC.exe`](descargas/Cabina18-PC.exe). Windows puede avisar que no conoce el programa, porque no está firmado: *Más información > Ejecutar de todas formas*.
+4. Cuando el firewall pregunte, permite **redes privadas**.
+
+## 2. En el teléfono
+1. Descarga [`Cabina18.apk`](descargas/Cabina18.apk) en el teléfono y ábrelo. Android te pedirá permitir la instalación desde esa app.
+2. Conecta el teléfono a la **misma red Wi-Fi** que la PC y abre **Cabina 18**.
+3. El punto junto a la marcha se pone **verde** al conectar. Si sigue rojo, toca la marcha y escribe la IP que muestra el programa de la PC.
+
+## 3. En ATS
+Abre primero el programa de la PC y luego el juego. Los nombres exactos del menú pueden variar en la 1.62.
+
+1. En *Opciones > Controles*, elige **vJoy Device** como mando.
+2. Asigna los ejes moviendo cada control en el teléfono: dirección = X, acelerador = Y, freno = Z, embrague = Rx. Si un pedal funciona al revés, marca *invertir*.
+3. Tipo de transmisión: **H-shifter** (palanca en H). Distribución: **Eaton Fuller 18**.
+4. Asigna las **6 posiciones** de la palanca. El juego muestra qué posición pide: lleva la palanca del teléfono a la misma casilla.
+5. *Shifter toggle 1* y *2* son el rango y el splitter. Pon la palanca en neutral antes de tocar el rango.
+6. Entra en *Teclas y botones* y asigna los del tablero pulsándolos en el teléfono.
+7. El camión debe tener una caja **Eaton Fuller de 18** velocidades; si no, las marchas no coincidirán.
+
+| Botón | Control | Botón | Control |
+|---|---|---|---|
+| 1 | R | 16 | Luces |
+| 2 | LO | 17 | Altas |
+| 3 | 1 / 5 | 18 | Emergencia |
+| 4 | 2 / 6 | 19 | Limpiador |
+| 5 | 3 / 7 | 20 | Enganche |
+| 6 | 4 / 8 | 21 | Cámara |
+| 7 | Rango HI | 22 | Mapa |
+| 8 | Splitter H | 23 | Activar |
+| 9 | Claxon | 24 / 25 | Retarder − / + |
+| 10 | Corneta | 26 / 27 | Freno de motor + / − |
+| 11 / 12 | Direccional izq. / der. | 28 | Crucero |
+| 13 | Freno de parqueo | 29 / 30 | Crucero − / + |
+| 14 | Aire del remolque | | |
+| 15 | Motor | | |
+
+## Si algo falla
+- **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
+- **Una luz del tablero no coincide con el camión:** el teléfono todavía no lee el juego, solo recuerda lo que tocaste. Usa la tecla del juego en el teclado una vez para emparejarlos.
+- **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás lo que llega.
+
+## Para compilar
+- App: `cd android && ./gradlew assembleRelease` (JDK 17+, SDK de Android 35).
+- Para firmar la app con tu propia llave, pon `cabina18.keystore` en `android/`. Sin ella se usa la llave de pruebas de tu PC. **No la subas al repositorio.**
+- PC: `cd pc && GOOS=windows go build -o build/Cabina18-PC.exe .`
+
+Tipografías: Barlow Condensed y Liberation Sans, ambas con licencia SIL OFL (ver `docs/licencias`). Las piezas 3D se generan con `docs/render-3d/render.py`.

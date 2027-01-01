@@ -1,0 +1,112 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+)
+
+const device = 1
+
+// Ejes HID: X, Y, Z y RX.
+var axes = []struct {
+	id   uintptr
+	name string
+}{{0x30, "X"}, {0x31, "Y"}, {0x32, "Z"}, {0x33, "Rx"}}
+
+type vjoy struct {
+	setAxis, setBtn, acquire *syscall.LazyProc
+	last                     State
+	first                    bool
+}
+
+func openVJoy() (Pad, error) {
+	dll := find()
+	if dll == "" {
+		return nil, errors.New("no encuentro vJoy. Instálalo y reinicia la PC (ver la guía)")
+	}
+	d := syscall.NewLazyDLL(dll)
+	if err := d.Load(); err != nil {
+		return nil, fmt.Errorf("no pude cargar vJoy: %w", err)
+	}
+	// BOOL y LONG son de 32 bits: la mitad alta del registro no está definida.
+	call := func(n string, a ...uintptr) (int32, error) {
+		p := d.NewProc(n)
+		if err := p.Find(); err != nil {
+			return 0, fmt.Errorf("esta versión de vJoy no sirve: %w", err)
+		}
+		r, _, _ := p.Call(a...)
+		return int32(r), nil
+	}
+	if on, err := call("vJoyEnabled"); err != nil {
+		return nil, err
+	} else if on == 0 {
+		return nil, errors.New("vJoy está instalado pero apagado. Abre \"Configure vJoy\" y marca \"Enable vJoy\"")
+	}
+	const fix = "Abre \"Configure vJoy\", dispositivo 1: marca los ejes X, Y, Z y Rx, pon 32 botones y pulsa Apply"
+	if n, err := call("GetVJDButtonNumber", device); err != nil {
+		return nil, err
+	} else if n < 30 {
+		return nil, fmt.Errorf("vJoy tiene %d botones y hacen falta 32. %s", n, fix)
+	}
+	for _, a := range axes {
+		if ok, err := call("GetVJDAxisExist", device, a.id); err != nil {
+			return nil, err
+		} else if ok <= 0 {
+			return nil, fmt.Errorf("a vJoy le falta el eje %s. %s", a.name, fix)
+		}
+	}
+	if ok, err := call("AcquireVJD", device); err != nil {
+		return nil, err
+	} else if ok == 0 {
+		return nil, errors.New("otro programa está usando el dispositivo 1 de vJoy. Ciérralo y vuelve a abrir este")
+	}
+	v := &vjoy{setAxis: d.NewProc("SetAxis"), setBtn: d.NewProc("SetBtn"), acquire: d.NewProc("AcquireVJD"), first: true}
+	for _, p := range []*syscall.LazyProc{v.setAxis, v.setBtn} {
+		if err := p.Find(); err != nil {
+			return nil, err
+		}
+	}
+	return v, v.Apply(neutral)
+}
+
+func find() string {
+	for _, root := range []string{os.Getenv("ProgramW6432"), os.Getenv("ProgramFiles")} {
+		if root == "" {
+			continue
+		}
+		p := filepath.Join(root, "vJoy", "x64", "vJoyInterface.dll")
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+func (v *vjoy) Apply(s State) error {
+	now, old := axisValues(s), axisValues(v.last)
+	ok := true
+	set := func(p *syscall.LazyProc, a, b, c uintptr) {
+		r, _, _ := p.Call(a, b, c)
+		ok = ok && int32(r) != 0
+	}
+	for i, a := range axes {
+		if v.first || now[i] != old[i] {
+			set(v.setAxis, now[i], device, a.id)
+		}
+	}
+	for b := 0; b < 30; b++ {
+		if n := s.Buttons >> b & 1; v.first || n != v.last.Buttons>>b&1 {
+			set(v.setBtn, uintptr(n), device, uintptr(b+1))
+		}
+	}
+	v.last, v.first = s, false
+	if !ok {
+		// Pasa si Windows suspende la PC: se toma de nuevo y se reenvía todo.
+		v.acquire.Call(device)
+		v.first = true
+	}
+	return nil
+}

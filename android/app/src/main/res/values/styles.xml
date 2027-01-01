@@ -1,0 +1,8 @@
+<resources>
+    <style name="Cabina" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1A0D08</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
+        <item name="android:colorAccent">#FFB640</item>
+    </style>
+    <color name="icon_bg">#45210F</color>
+</resources>
