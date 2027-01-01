@@ -17,7 +17,9 @@ var steps = []step{
 	{"Suelta todo y no toques el mouse", 4},
 	{"Pisa el GAS a fondo y mantenlo", 4},
 	{"Suelta el gas y pisa el FRENO a fondo", 4},
-	{"Suelta el freno, pon 1ª y mantén girado el volante", 4},
+	{"Suelta el freno y pisa el EMBRAGUE a fondo", 4},
+	{"Suéltalo, pon 1ª y mantén girado el volante", 4},
+	{"Suelta todo: el programa centra los ejes", 4},
 }
 
 // reading es lo que se vio en un paso, tomado al final, cuando ya se hizo el movimiento.
@@ -27,6 +29,7 @@ type reading struct {
 	Win    [4]int // lo mismo, según Windows
 	Btn    uint32 // botones según el teléfono
 	WinBtn uint32
+	Pov    int // cruceta según Windows, en centésimas de grado; 65535 es suelta
 	Mouse  int // píxeles que se movió solo el mouse; negativo es hacia arriba
 }
 
@@ -34,6 +37,7 @@ type reading struct {
 type facts struct {
 	Found    bool // Windows ve el mando vJoy
 	Programs []string
+	Joys     []string // todos los mandos que ve Windows y sus valores
 	Controls []string // líneas de controls.sii que tocan al mando
 	Log      []string // líneas de game.log.txt que tocan al mando
 }
@@ -45,10 +49,10 @@ func conclude(r []reading, f facts) (out []string) {
 		say("FALLA: el teléfono no estaba conectado. Conéctalo y repite.")
 		return
 	}
-	if r[1].Sent[1] < 80 || r[2].Sent[2] < 80 {
-		say("INCOMPLETO: no se pisó a fondo el gas o el freno en su paso. Repite siguiendo los avisos.")
+	if r[1].Sent[1] < 80 || r[2].Sent[2] < 80 || r[3].Sent[3] < 80 {
+		say("INCOMPLETO: no se pisó a fondo el gas, el freno o el embrague en su paso. Repite siguiendo los avisos.")
 	} else {
-		say("BIEN: el programa recibe el gas y el freno del teléfono.")
+		say("BIEN: el programa recibe los pedales del teléfono.")
 	}
 	if !f.Found {
 		say("FALLA: Windows no ve el mando vJoy.")
@@ -70,17 +74,10 @@ func conclude(r []reading, f facts) (out []string) {
 			say("BIEN: Windows recibe de vJoy lo mismo que manda el teléfono. Si el camión no responde, falta ajustarlo en el juego.")
 		}
 	}
-	rest, gas := r[0].Mouse, r[1].Mouse
-	switch {
-	case rest < -20 && gas > 20:
-		say("FALLA: algo usa el gas como palanca del mouse: suelto lo sube y pisado lo baja.")
-	case rest < -20:
-		say("FALLA: el mouse sube solo con todo suelto.")
-	case rest > 20 || gas < -20 || gas > 20:
-		say("AVISO: el mouse se movió (%d y %d píxeles). Repite sin tocarlo.", rest, gas)
-	default:
-		say("BIEN: el mouse no se movió solo.")
+	if f.Found && r[0].Pov != 65535 {
+		say("FALLA: la cruceta (POV) de vJoy está empujada en %d° sin tocarla.", r[0].Pov/100)
 	}
+	out = append(out, aboutMouse(r))
 	for _, p := range f.Programs {
 		say("ABIERTO: %s", p)
 	}
@@ -88,6 +85,26 @@ func conclude(r []reading, f facts) (out []string) {
 		say("AVISO: no encontré los controles guardados de ATS.")
 	}
 	return
+}
+
+// aboutMouse busca qué mueve el mouse. El último paso, con los ejes centrados, decide
+// si es nuestro mando: para un juego, un eje en el centro es una palanca suelta.
+func aboutMouse(r []reading) string {
+	moves := func(i int) bool { return r[i].Mouse < -20 || r[i].Mouse > 20 }
+	last := len(r) - 1
+	if !moves(0) {
+		return "BIEN: el mouse no se movió con todo suelto."
+	}
+	if moves(last) {
+		return "FALLA: el mouse se mueve aunque los ejes de vJoy estén centrados. Lo mueve otro mando o programa, no Cabina 18."
+	}
+	s := "FALLA: el mouse se mueve por los ejes de vJoy: con ellos centrados se detuvo."
+	for i, name := range []string{"gas (Y)", "freno (Z)", "embrague (Rx)"} {
+		if d := r[i+1].Mouse - r[0].Mouse; d < -40 || d > 40 {
+			s += " Cambia con el " + name + "."
+		}
+	}
+	return s
 }
 
 func report(r []reading, f facts) string {
@@ -98,12 +115,12 @@ func report(r []reading, f facts) string {
 	}
 	b.WriteString("\r\nPASOS (X volante, Y gas, Z freno, Rx embrague, en %)\r\n")
 	for i, x := range r {
-		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %032b\r\n   Windows  %v botones %032b\r\n   mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, x.WinBtn, x.Mouse)
+		fmt.Fprintf(&b, "%d. %s\r\n   teléfono %v botones %032b\r\n   Windows  %v botones %032b\r\n   cruceta %d, mouse %+d\r\n", i+1, steps[i].ask, x.Sent, x.Btn, x.Win, x.WinBtn, x.Pov, x.Mouse)
 	}
 	for _, s := range []struct {
 		name  string
 		lines []string
-	}{{"CONTROLES DE ATS", f.Controls}, {"REGISTRO DE ATS", f.Log}} {
+	}{{"MANDOS QUE VE WINDOWS", f.Joys}, {"CONTROLES DE ATS", f.Controls}, {"REGISTRO DE ATS", f.Log}} {
 		fmt.Fprintf(&b, "\r\n%s\r\n", s.name)
 		for _, l := range s.lines {
 			b.WriteString(l + "\r\n")

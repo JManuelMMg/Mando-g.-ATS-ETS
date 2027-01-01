@@ -91,10 +91,23 @@ func (s *Session) seen(ip string, now time.Time) {
 // nobody, en lugar de una IP, no acepta a ningún teléfono.
 const nobody = "-"
 
+// centered desconecta y deja los cuatro ejes al centro. Solo lo usa el diagnóstico.
+const centered = "="
+
 // Only deja manejar solo al teléfono de esa IP; "" vuelve a aceptar al primero.
 // Si manejaba otro, suelta todo y devuelve true.
 func (s *Session) Only(ip string) (bool, error) {
+	if ip == centered {
+		lost := s.phone != ""
+		s.only, s.phone = nobody, ""
+		return lost, s.pad.Apply(State{Wheel: 32768, Gas: 32768, Brake: 32768, Clutch: 32768})
+	}
 	s.only = ip
+	if ip == nobody { // suelta siempre: los ejes pueden venir centrados del diagnóstico
+		lost := s.phone != ""
+		s.phone = ""
+		return lost, s.pad.Apply(neutral)
+	}
 	if s.phone == "" || ip == "" || strings.HasPrefix(s.phone, ip+":") {
 		return false, nil
 	}

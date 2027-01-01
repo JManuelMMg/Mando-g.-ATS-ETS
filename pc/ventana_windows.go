@@ -238,7 +238,7 @@ func (w *window) act(h uintptr, do string) {
 		if w.look.Note == "" {
 			w.look.Open = false
 			w.panel.setNote("Empezando…")
-			go diagnose(w.panel)
+			go diagnose(w.panel, w.look.Only)
 		}
 	case do == "wifi":
 		openFile("ms-settings:network-wifi")

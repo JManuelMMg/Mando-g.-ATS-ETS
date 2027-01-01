@@ -41,6 +41,7 @@ Teléfono (app) --Wi-Fi, UDP 28460--> Cabina18-PC.exe --> vJoy --> juego
 2. Abre **Configure vJoy** desde el menú Inicio. En el dispositivo 1:
    - marca los ejes **X, Y, Z y Rx**;
    - pon **32** en *Number of Buttons*;
+   - en *POVs*, pon **0** (el programa no usa cruceta);
    - pulsa **Apply**.
 3. Descarga y abre [`Cabina18-PC.exe`](descargas/Cabina18-PC.exe). Windows puede avisar que no conoce el programa, porque no está firmado: *Más información > Ejecutar de todas formas*.
 4. Cuando el firewall pregunte, permite **redes privadas**.
@@ -88,7 +89,7 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 | 15 | Motor | | |
 
 ## Si algo falla
-- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
+- **El camión no responde, el gas queda pegado o el mouse se mueve solo:** con el teléfono conectado, pulsa *Conexiones > Diagnóstico* y haz lo que pide el encabezado, sin tocar el mouse. Hazlo con el juego cerrado o en pausa: al final el programa deja los pedales a la mitad unos segundos. Se abre un informe (`Cabina18-diagnostico.txt`, en Documentos) que dice qué tramo falla.
 - **El gas queda a fondo en ATS aunque lo sueltes:** en *Opciones > Controles*, pon el modo del eje de acelerador, freno y embrague en *normal*, no *invertido* ni *centrado*.
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
 - **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
