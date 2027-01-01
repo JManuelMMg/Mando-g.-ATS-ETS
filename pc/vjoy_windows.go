@@ -17,9 +17,9 @@ var axes = []struct {
 }{{0x30, "X"}, {0x31, "Y"}, {0x32, "Z"}, {0x33, "Rx"}}
 
 type vjoy struct {
-	setAxis, setBtn, acquire *syscall.LazyProc
-	last                     State
-	first                    bool
+	setAxis, setBtn, acquire, relinquish *syscall.LazyProc
+	last                                 State
+	first                                bool
 }
 
 func openVJoy() (Pad, error) {
@@ -63,7 +63,7 @@ func openVJoy() (Pad, error) {
 	} else if ok == 0 {
 		return nil, errors.New("otro programa está usando el dispositivo 1 de vJoy. Ciérralo y vuelve a abrir este")
 	}
-	v := &vjoy{setAxis: d.NewProc("SetAxis"), setBtn: d.NewProc("SetBtn"), acquire: d.NewProc("AcquireVJD"), first: true}
+	v := &vjoy{setAxis: d.NewProc("SetAxis"), setBtn: d.NewProc("SetBtn"), acquire: d.NewProc("AcquireVJD"), relinquish: d.NewProc("RelinquishVJD"), first: true}
 	for _, p := range []*syscall.LazyProc{v.setAxis, v.setBtn} {
 		if err := p.Find(); err != nil {
 			return nil, err
@@ -107,6 +107,21 @@ func (v *vjoy) Apply(s State) error {
 		// Pasa si Windows suspende la PC: se toma de nuevo y se reenvía todo.
 		v.acquire.Call(device)
 		v.first = true
+	}
+	return nil
+}
+
+// Release libera el dispositivo, si la DLL sabe hacerlo.
+func (v *vjoy) Release() error {
+	if v.first { // el último envío falló y se volvió a tomar el mando: otro intento
+		v.Apply(v.last)
+	}
+	failed := v.first
+	if v.relinquish.Find() == nil {
+		v.relinquish.Call(device)
+	}
+	if failed {
+		return errors.New("vJoy no respondió al soltar los controles. Vuelve a abrir el programa para soltarlos")
 	}
 	return nil
 }

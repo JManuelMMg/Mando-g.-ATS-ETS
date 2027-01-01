@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"net"
 	"testing"
@@ -8,11 +9,19 @@ import (
 )
 
 type fake struct {
-	got []State
+	got      []State
+	fail     error // lo que devuelve Apply
+	released int
+	late     bool // llegó un estado después de liberar
 }
 
-func (f *fake) Apply(s State) error { f.got = append(f.got, s); return nil }
-func (f *fake) last() State         { return f.got[len(f.got)-1] }
+func (f *fake) Apply(s State) error {
+	f.got = append(f.got, s)
+	f.late = f.late || f.released > 0
+	return f.fail
+}
+func (f *fake) Release() error { f.released++; return nil }
+func (f *fake) last() State    { return f.got[len(f.got)-1] }
 
 func pkt(seq uint32, gas uint16, buttons uint32) []byte {
 	b := append([]byte("C18"), 1)
@@ -86,7 +95,7 @@ func TestOverNetwork(t *testing.T) {
 	}
 	f := &fake{}
 	done := make(chan struct{})
-	go func() { serve(srv, &Session{pad: f}, func(string) {}); close(done) }()
+	go func() { serve(context.Background(), srv, &Session{pad: f}, func(string) {}); close(done) }()
 	c, _ := net.DialUDP("udp4", nil, srv.LocalAddr().(*net.UDPAddr))
 	ask := func(b []byte) string {
 		c.Write(b)

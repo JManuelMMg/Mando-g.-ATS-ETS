@@ -11,7 +11,7 @@ Convierte un teléfono Android en la cabina de un camión para **American Truck 
 - **Caja de 18 velocidades** en H con rango y splitter. Si cambias el rango con una marcha puesta, espera a que pases por neutral.
 - **Embrague, freno y gas** deslizantes, con varios dedos a la vez.
 - **Tablero:** motor, frenos de aire, luces, freno de motor, crucero, retarder y más.
-- **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante.
+- **Seguro:** si se corta la conexión medio segundo, suelta los pedales y centra el volante. También lo hace al cerrar el programa de la PC.
 
 ## Estado
 Primera versión. Las pruebas automáticas pasan, pero falta probarla en un teléfono real, con vJoy real y dentro de ATS 1.62. En Euro Truck Simulator 2 no se ha probado.
@@ -74,6 +74,7 @@ Abre primero el programa de la PC y luego el juego. Los nombres exactos del men�
 
 ## Si algo falla
 - **Los controles se sueltan solos:** la PC lo hace a propósito si pasa medio segundo sin señal. Acerca el teléfono al router o usa la red de 5 GHz.
+- **El gas u otro control quedó pisado al cerrar el programa de la PC:** al cerrarlo con la X, con Ctrl+C o al apagar Windows, suelta todo antes de salir. Si lo cierras a la fuerza (*Finalizar tarea* en el Administrador de tareas), no alcanza a hacerlo. Vuelve a abrir `Cabina18-PC.exe`: al arrancar suelta todo.
 - **Una luz del tablero no coincide con el camión:** el teléfono todavía no lee el juego, solo recuerda lo que tocaste. Usa la tecla del juego en el teclado una vez para emparejarlos.
 - **Probar sin vJoy:** abre `Cabina18-PC.exe -prueba` desde una consola y verás lo que llega.
 
